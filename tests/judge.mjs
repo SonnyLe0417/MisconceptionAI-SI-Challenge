@@ -1,6 +1,5 @@
 import { chromium } from "playwright";
 import assert from "node:assert/strict";
-import { problem } from "../lib/math.ts";
 const base = process.argv[2] || "http://localhost:3245";
 const browser = await chromium.launch();
 try {
@@ -17,6 +16,8 @@ try {
     localStorage.mastery0 = "0.68";
     localStorage.room = "TESTROOM";
   });
+  await page.locator(".profile-menu > summary").click();
+  await page.getByRole("link", { name: "All settings" }).click();
   await text("Judge Demo Mode").click();
   await text("Check sample").click();
   await page.locator(".bad").waitFor();
@@ -24,32 +25,21 @@ try {
   await text("How AI Diagnosed This").click();
   await text("MC-DISTRIBUTION").waitFor();
   await text("Passed: 0 final answers leaked").waitFor();
+  await page.locator(".profile-menu > summary").click();
   await text("Español").click();
+  await page.getByRole("checkbox", { name: "Alto contraste" }).check();
+  await text("Texto grande").click();
+  await page.keyboard.press("Escape");
   await text("Distribución incompleta")
     .or(page.getByText(/Paso 2 · Distribución/))
     .first()
     .waitFor();
   for (let i = 1; i <= 3; i++)
     await page.getByText(new RegExp("Pista " + i + " de 3")).click();
-  await text("Alto contraste").click();
-  await text("Texto grande").click();
   await page.getByLabel("Corregir paso 2").fill("2x+6=14");
   await text("Verificar").click();
-  await page.locator(".explain .bkt strong").waitFor();
-  const generated = page.waitForResponse((r) =>
-    r.url().endsWith("practice/generate"),
-  );
-  await page.locator(".tourActions a").click();
-  const r = await generated;
-  const task = await r.json();
-  const { skill, p, judge } = r.request().postDataJSON();
-  assert(judge && p > 0.2);
-  await page
-    .getByLabel("Tu respuesta")
-    .fill(String(problem(skill, p, task.n)[1]));
-  await page.getByLabel("Tu respuesta").press("Enter");
-  await page.locator(".delta").waitFor();
-  await text("Informe de clase").click();
+  await page.getByText(/Corregiste el paso/).waitFor();
+  await text("Abrir informe de clase").click();
   await text("Crear actividad").click();
   await page.locator(".warmup article").first().waitFor();
   assert.equal(await page.locator(".warmup article").count(), 2);
@@ -63,7 +53,7 @@ try {
   await text("Ver impacto").click();
   await page.locator(".pipeline").waitFor();
   assert.deepEqual(errors, []);
-  console.log("Judge journey, Spanish, BKT, data isolation and impact passed");
+  console.log("Judge journey, Spanish, data isolation and impact passed");
 } finally {
   await browser.close();
 }

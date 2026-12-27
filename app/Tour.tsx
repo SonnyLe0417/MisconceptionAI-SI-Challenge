@@ -4,9 +4,6 @@ import { usePathname } from "next/navigation";
 import { X, ShieldCheck } from "lucide-react";
 import { useLanguage } from "./locale";
 import { MathLine } from "./MathRenderer";
-import { update } from "../lib/bkt";
-import { read } from "../lib/device";
-import type { Extracted } from "./ScanView";
 import { samples, skills } from "../lib/taxonomy";
 export function Tour({
   step,
@@ -22,27 +19,17 @@ export function Tour({
   const titles = [
     l("Scan sample work", "Escanea una muestra"),
     l("Inspect the first misstep", "Revisa el primer error"),
-    l("Try adaptive practice", "Prueba la práctica adaptativa"),
     l("Plan a class warm-up", "Prepara una actividad"),
   ];
   const notes = [
     l(
-      "Compare the synthetic image with the editable lines. The scanner runs in your browser.",
-      "Compara la imagen sintética con la transcripción. El lector se ejecuta en tu navegador.",
+      "The sample is ready. Compare the handwriting with the editable lines.",
+      "Compara la muestra con la transcripción editable.",
     ),
     l(
-      "Open “Try it visually” to build a model, then revise the highlighted step.",
-      "Abre «Explora el concepto» para construir un modelo y revisar el paso marcado.",
+      "Only the first error is flagged. Explore the hints and the diagnosis below.",
+      "Solo se marca el primer error. Explora el diagnóstico y las pistas.",
     ),
-    done
-      ? l(
-          "Your response changed the mastery estimate. Open the class report next.",
-          "Tu respuesta actualizó el dominio. Abre el informe de clase.",
-        )
-      : l(
-          "Enter the missing value and check your reasoning to see mastery change.",
-          "Completa el recuadro y comprueba cómo cambia el dominio.",
-        ),
     done
       ? l(
           "Walkthrough complete. Try projecting the discussion questions.",
@@ -60,7 +47,7 @@ export function Tour({
     >
       <div>
         <small>
-          {l("Judge demo", "Demo para jueces")} · {step}/4
+          {l("Judge demo", "Demo para jueces")} · {step}/3
         </small>
         <div className="stepsBar" aria-hidden="true">
           {titles.map((t, i) => (
@@ -81,78 +68,35 @@ export function Tour({
     </section>
   );
 }
-const pct = (p: number) => (p * 100).toFixed(1) + "%";
-export function Bkt({
-  prior,
-  after,
-  ok,
-}: {
-  prior: number;
-  after?: number;
-  ok?: boolean;
-}) {
-  const { l } = useLanguage();
-  return (
-    <div className="bkt">
-      <b>
-        {l("Bayesian knowledge tracing", "Seguimiento bayesiano del dominio")}
-      </b>
-      <MathLine
-        s={String.raw`q=\frac{p\,P(r\mid L)}{p\,P(r\mid L)+(1-p)\,P(r\mid \neg L)}`}
-      />
-      <MathLine s={String.raw`P(L_n)=q+(1-q)\times0.12`} />
-      <p>
-        {l(
-          "p is prior mastery. q is mastery after observing the response. Slip 10%, guess 20%, learning 12%.",
-          "p es el dominio previo y q la estimación tras la respuesta. Desliz 10 %, acierto al azar 20 %, aprendizaje 12 %.",
-        )}
-      </p>
-      {after === undefined ? (
-        <p>
-          {l("Projected next attempt", "Proyección del siguiente intento")} ·{" "}
-          {pct(prior)} → {pct(update(prior, true))}{" "}
-          {l("if correct", "si aciertas")} / {pct(update(prior, false))}{" "}
-          {l("if missed", "si fallas")}
-        </p>
-      ) : (
-        <strong>
-          {ok
-            ? l("Correct", "Acierto")
-            : l("Needs practice", "Necesita práctica")}{" "}
-          · {pct(prior)} → {pct(after)}
-        </strong>
-      )}
-    </div>
-  );
-}
-
+export type Extracted = { latex: string; confidence?: number };
 export function Explain({
   match,
   sample,
   work,
   scan,
   skill,
-  judge,
   index,
   demo,
   taxonomyId,
   passed,
-  change,
+  uncertain,
 }: {
-  match?: { similarity: number; uncertain: boolean };
+  match?: {
+    similarity: number;
+    uncertain: boolean;
+    source?: "operation" | "similarity";
+  };
   sample: number;
   work: string[];
-  scan: Extracted[];
+  scan: (Extracted | null)[];
   skill: number;
-  judge: boolean;
   index: number;
   demo: boolean;
   taxonomyId: string;
   passed: boolean;
-  change?: { prior: number; after: number; ok: boolean };
+  uncertain: boolean;
 }) {
   const { l, tr } = useLanguage();
-  const initial = Number(read("mastery" + skill) ?? 0.2);
   return (
     <details className="explain">
       <summary>
@@ -190,15 +134,25 @@ export function Explain({
           </b>
           <p>
             {l(
-              "A nearest-centroid classifier compares operators and repeated numbers in adjacent lines with six groups of synthetic examples.",
-              "Un clasificador de centroides compara operaciones y números repetidos en líneas consecutivas con seis grupos de ejemplos sintéticos.",
+              "The classifier checks mathematical patterns in adjacent lines and compares less explicit changes with synthetic examples.",
+              "El clasificador revisa patrones matemáticos entre líneas y compara cambios menos claros con ejemplos sintéticos.",
             )}
           </p>
           <p>
-            {l("Top similarity", "Similitud máxima")} · {match.similarity}/100.{" "}
-            {l(
-              "This measures resemblance, not the probability that a diagnosis is correct.",
-              "Mide el parecido, no la probabilidad de que el diagnóstico sea correcto.",
+            {match.source === "operation" ? (
+              l(
+                "Matched a mathematical operation.",
+                "Coincidió con una operación matemática.",
+              )
+            ) : (
+              <>
+                {l("Top similarity", "Similitud máxima")} · {match.similarity}
+                /100.{" "}
+                {l(
+                  "This score describes resemblance.",
+                  "Este puntaje describe el parecido.",
+                )}
+              </>
             )}
           </p>
           <a href="/impact#evidence" target="_blank" rel="noreferrer">
@@ -206,37 +160,31 @@ export function Explain({
           </a>
         </div>
       )}
-      <b>{l("Transcription and confidence", "Transcripción y confianza")}</b>
-      {(sample >= 0 && !scan.length
-        ? samples[sample].slice(2).map((latex): Extracted => ({ latex }))
-        : scan.length
-          ? scan
-          : work.map((latex): Extracted => ({ latex }))
-      ).map(({ latex, confidence }, i) => (
+      <b>{l("Transcription checked", "Transcripción revisada")}</b>
+      {work.map((latex, i) => (
         <div key={i} className="evidence">
           <code>{latex}</code>
           <small>
-            {scan[i]?.unclear
-              ? l("Local scan", "Lectura local")
-              : sample >= 0 && work[i] === latex
-                ? l(
-                    "100% reference match · prepared sample",
-                    "100 % de coincidencia · muestra preparada",
-                  )
-                : confidence != null
-                  ? l("OCR estimate ", "Estimación OCR ") + pct(confidence)
-                  : l("Confidence unavailable", "Confianza no disponible")}
-            {work[i] !== latex && l(" · edited", " · editado")}
+            {sample >= 0 && samples[sample][i + 2] === latex
+              ? l(
+                  "100% reference match · prepared sample",
+                  "100 % de coincidencia · muestra preparada",
+                )
+              : scan[i] && scan[i].latex !== latex
+                ? l("Edited after handwriting scan", "Editado después del escaneo")
+                : scan[i]?.confidence != null
+                  ? l("Handwriting estimate ", "Estimación de escritura ") + (100 * scan[i].confidence).toFixed(1) + "%"
+                  : scan[i]
+                    ? l("Handwriting scan · no estimate provided", "Escaneo de escritura · sin estimación")
+                    : l("Entered manually", "Introducido manualmente")}
           </small>
         </div>
       ))}
       <p>
-        {!match?.uncertain && (
-          <>
-            {l("Taxonomy ID", "Código de clasificación")}{" "}
-            <code>{taxonomyId}</code>
-          </>
-        )}
+        {l("Taxonomy ID", "Código de clasificación")}{" "}
+        <code>
+          {uncertain ? l("Unclassified", "Sin clasificar") : taxonomyId}
+        </code>
       </p>
       {passed && (
         <b className="safety">
@@ -253,23 +201,6 @@ export function Explain({
           "Se verificaron la pregunta y las tres pistas con las guías aprobadas.",
         )}
       </small>
-      {match?.uncertain ? (
-        <p>
-          {l(
-            "No skill estimate or class category was updated for this uncertain match.",
-            "Esta clasificación incierta no cambia el dominio ni el informe de clase.",
-          )}
-        </p>
-      ) : (
-        <Bkt
-          prior={
-            change?.prior ??
-            (judge || !(initial >= 0 && initial <= 1) ? 0.2 : initial)
-          }
-          after={change?.after}
-          ok={change?.ok}
-        />
-      )}
     </details>
   );
 }

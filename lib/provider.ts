@@ -1,7 +1,7 @@
 import { classify } from "./classifier";
 import { z } from "zod";
-import { clean, signature } from "./math";
-import { stepReader } from "./steps";
+import { MathInputError } from "./expression";
+import { stepReader, verifyCorrection } from "./steps";
 import { skills } from "./taxonomy";
 const unit = z.number().min(0).max(1);
 const lines = z
@@ -25,10 +25,6 @@ export function guard(skill: number, question = 0) {
   return { question: question === 1 ? "Take another look. " + q : q, hints };
 }
 export class DemoProvider {
-  async practiceIndex(_prompt: string, _steps: string[]): Promise<number> {
-    return -1;
-  }
-
   async scan(_image: string): Promise<z.infer<typeof lines>> {
     return [];
   }
@@ -39,55 +35,30 @@ export class DemoProvider {
         const { valid, before, current } = read(work[i]);
         if (!valid) {
           const { skill, match } = classify(before, current);
-          return { index: i, skill, match, ...guard(skill) };
+          return {
+            index: i,
+            skill,
+            match,
+            uncertain: match.uncertain,
+            ...guard(skill),
+          };
         }
-      } catch {
-        throw Error(
+      } catch (error) {
+        throw new MathInputError(
           "Demo supports arithmetic and linear equations with one variable. Check notation on line " +
             (i + 1) +
-            ".",
+            ". " +
+            (error instanceof MathInputError ? error.message : ""),
         );
       }
     }
-    return { index: -1, skill: 16, ...guard(16) };
+    return { index: -1, skill: 16, uncertain: false, ...guard(16) };
   }
   async verify(work: string[], fix: string) {
-    try {
-      const read = stepReader();
-      const prefix = work.slice(0, -1);
-      for (const line of prefix) if (!read(line).valid) return false;
-      const repaired = read(fix);
-      if (!repaired.valid || clean(fix) === clean(work.at(-1)!)) return false;
-      if (!prefix.length)
-        return (
-          signature(repaired.line)[0] === 2 &&
-          clean(fix.split("=")[0]) === clean(work[0].split("=")[0])
-        );
-      return repaired.current !== repaired.before;
-    } catch {
-      return false;
-    }
+    return verifyCorrection(work, fix);
   }
 }
 class RemoteProvider extends DemoProvider {
-  async practiceIndex(prompt: string, steps: string[]) {
-    return z
-      .object({
-        index: z
-          .number()
-          .int()
-          .min(-1)
-          .max(steps.length - 1),
-      })
-      .strict()
-      .parse(
-        await this.call(
-          process.env.TUTOR_MODEL,
-          "Check the intermediate calculations for this prompt in order. Accept valid partial calculations or rewrites for the missing value. Return only {index} of first incorrect scratch line, zero based or -1 if correct.",
-          { prompt, steps },
-        ),
-      ).index;
-  }
   async call(
     model: string | undefined,
     instruction: string,
@@ -137,56 +108,23 @@ class RemoteProvider extends DemoProvider {
     );
   }
   async inspect(work: string[]) {
-    const { index } = z
-      .object({
-        index: z
-          .number()
-          .int()
-          .min(-1)
-          .max(work.length - 1),
-      })
-      .strict()
-      .parse(
-        await this.call(
-          process.env.TUTOR_MODEL,
-          "Verify each line sequentially including arithmetic in the first. Stop at first mistake. Return {index} zero based or -1 if all valid.",
-          work,
-        ),
-      );
-    if (index < 0) return { index, skill: 16, ...guard(16) };
+    const local = await super.inspect(work);
+    if (local.index < 0 || local.uncertain) return local;
     const { skill } = z
-      .object({ skill: skillId })
+      .object({ skill: skillId.nullable() })
       .strict()
       .parse(
         await this.call(
           process.env.CLASSIFIER_MODEL,
-          "Classify only the last transition. Return {skill} zero based.",
-          { work: work.slice(0, index + 1), labels: skills.map((s) => s[0]) },
+          "Classify the verified wrong transition. Return {skill} zero based, or null when the cause is ambiguous.",
+          {
+            work: work.slice(0, local.index + 1),
+            labels: skills.map((s) => s[0]),
+          },
         ),
       );
-    const { tone } = z
-      .object({ tone: z.literal([0, 1]) })
-      .strict()
-      .parse(
-        await this.call(
-          process.env.TUTOR_MODEL,
-          "Compose Socratic support using this approved question and progressive hint ladder. Choose direct (0) or encouraging preface (1). Return {tone}.",
-          { work: work.slice(0, index + 1), guide: guard(skill) },
-        ),
-      );
-    return { index, skill, ...guard(skill, tone) };
-  }
-  async verify(work: string[], fix: string) {
-    return z
-      .object({ valid: z.boolean() })
-      .strict()
-      .parse(
-        await this.call(
-          process.env.TUTOR_MODEL,
-          "Does fix replace the last incorrect line with valid mathematical progress from its predecessor, preserving the original problem? Return {valid}.",
-          { work, fix },
-        ),
-      ).valid;
+    if (skill === local.skill) return local;
+    return { index: local.index, skill: 16, uncertain: true, ...guard(16) };
   }
 }
 export const provider = process.env.AI_API_KEY

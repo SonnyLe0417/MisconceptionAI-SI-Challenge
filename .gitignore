@@ -7,6 +7,8 @@ node_modules
 *.tsbuildinfo
 MisconceptionAI-team-draft*.html
 competition/*.pdf
-
-__pycache__/
-*.pyc
+output/audit/evaluation-phase1.log
+output/playwright/
+output/recheck-original/
+output/remediation/*.mjs
+output/remediation/legacy-screenshots/

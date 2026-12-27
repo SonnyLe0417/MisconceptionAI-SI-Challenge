@@ -9,7 +9,6 @@ import {
   Users,
   Accessibility,
 } from "lucide-react";
-import InkCheck from "./InkCheck";
 import Evidence from "./Evidence";
 import { useLanguage } from "../locale";
 export default function Impact() {
@@ -18,8 +17,8 @@ export default function Impact() {
     [
       l("Handwriting OCR", "Reconocimiento óptico"),
       l(
-        "A small neural network reads separated symbols on this device. Students review every line.",
-        "Una red neuronal local lee símbolos separados. Cada estudiante revisa las líneas.",
+        "Review the extracted math line by line. Demo samples use prepared transcriptions.",
+        "Revisa cada línea. Las muestras de la demo usan transcripciones preparadas.",
       ),
     ],
     [
@@ -32,15 +31,8 @@ export default function Impact() {
     [
       l("Misconception classifier", "Clasificación del error"),
       l(
-        "The demo compares six learned patterns. If unsure, it asks a general question and skips the skill update.",
-        "La demo compara seis patrones. En caso de duda, hace una pregunta general sin actualizar el dominio.",
-      ),
-    ],
-    [
-      l("Adaptive practice · BKT", "Práctica adaptativa · BKT"),
-      l(
-        "Bayesian knowledge tracing updates the skill estimate after each attempt.",
-        "El seguimiento bayesiano actualiza el dominio estimado después de cada intento.",
+        "The demo checks mathematical patterns and may defer when a change is ambiguous.",
+        "La demo revisa patrones matemáticos y puede abstenerse si un cambio es ambiguo.",
       ),
     ],
   ];
@@ -48,29 +40,29 @@ export default function Impact() {
     [
       l("What stays private", "Privacidad"),
       l(
-        "No student accounts, names, emails or worksheet images are saved by the app. Reports aggregate class code, skill, date and correction status. A random event ID connects a correction to its scan.",
-        "La aplicación no guarda cuentas, nombres, correos ni imágenes de estudiantes. Los informes agrupan código de clase, habilidad, fecha y estado de corrección. Un identificador aleatorio vincula la corrección al evento.",
+        "Independent worksheets and student drafts stay private. A classroom teacher can see work the student turns in and the roster’s display names and completion status. The legacy class report stores diagnosis metadata with a pseudonymous roster ID.",
+        "Las hojas independientes y los borradores se mantienen privados. El docente de la clase puede ver el trabajo entregado, los nombres visibles y el estado de las tareas. El informe de clase anterior guarda metadatos del diagnóstico con un identificador seudónimo.",
       ),
     ],
     [
       l("How hints stay safe", "Seguridad de las pistas"),
       l(
-        "Prompts prohibit solutions. A deterministic filter accepts only approved questions and hints for the selected skill. After two misses, a worked example must have a different prompt and result.",
-        "Las instrucciones prohíben dar soluciones. Un filtro solo acepta preguntas y pistas aprobadas para la habilidad. Tras dos errores se muestra otro ejemplo con un enunciado y resultado distintos.",
+        "The worksheet checker verifies the steps and uses reviewed questions and hints. When the cause is uncertain, it asks the student to examine their reasoning.",
+        "El verificador revisa los pasos y usa preguntas y pistas aprobadas. Cuando la causa no está clara, pide al estudiante que revise su razonamiento.",
       ),
     ],
     [
       l("Before classroom use", "Antes de usar en clase"),
       l(
-        "Use anonymous group codes and crop out names. In connected mode, the model provider receives work for processing. Class codes are shared labels without access controls. Schools must review provider retention, consent, access and FERPA/COPPA obligations before using real student data.",
-        "Usa códigos anónimos y recorta los nombres. En modo conectado el proveedor procesa los trabajos. Los códigos no controlan el acceso. La escuela debe revisar retención, consentimiento, acceso y requisitos de FERPA y COPPA antes de usar datos reales.",
+        "Account classrooms use email verification and classroom membership. Only authorized teachers can view their class reports. Worksheet checks in Classroom use the local checker. If a legacy classroom uses a connected AI provider, review its handling of worksheet images and math text before submitting real student work.",
+        "Las clases con cuentas requieren verificación del correo y pertenencia a la clase. Solo los docentes autorizados pueden ver los informes de su clase. Las hojas en Clase se revisan con el verificador local. Si una clase anterior usa un proveedor de IA, revisa cómo trata las imágenes y el texto matemático antes de enviar trabajo de estudiantes.",
       ),
     ],
     [
       l("Student control", "Control del estudiante"),
       l(
-        "Students can correct a misread line and switch languages or display settings at any time. Mastery and session summaries stay in this browser. Clear site data on shared devices. Treat diagnoses as suggestions for review, never grades.",
-        "Puedes corregir cualquier línea y cambiar el idioma o la pantalla. El dominio y las sesiones se guardan en este navegador. Borra los datos en equipos compartidos. Los diagnósticos son sugerencias, no calificaciones.",
+        "Students can correct a misread line and switch languages or display settings at any time. Clear site data on shared devices. Treat diagnoses as suggestions for review, never grades.",
+        "Puedes corregir cualquier línea y cambiar el idioma o la pantalla. Borra los datos en equipos compartidos. Los diagnósticos son sugerencias, no calificaciones.",
       ),
     ],
   ];
@@ -88,20 +80,17 @@ export default function Impact() {
         </h1>
         <p>
           {l(
-            "Two students can give the same wrong answer for different reasons. MisconceptionAI flags the first change, lets students test the idea on an interactive board and turns common mistakes into a five-minute class activity.",
-            "Dos estudiantes pueden dar la misma respuesta incorrecta por motivos distintos. MisconceptionAI señala el primer cambio, permite probar la idea en un tablero interactivo y convierte los errores frecuentes en una actividad de cinco minutos.",
+            "A teacher collecting a class of worksheets can see who missed a problem. Finding where each student got stuck takes longer. MisconceptionAI flags one transition, asks the student to rethink it and groups recurring difficulties into a five-minute class activity.",
+            "Al revisar trabajos, el docente ve quién falló. Localizar el paso exacto requiere más tiempo. MisconceptionAI señala una transición, invita a revisarla y reúne las dificultades comunes en una actividad de cinco minutos.",
           )}
         </p>
         <div className="actions">
           <a href="/?judge=1" className="primary">
             {l("Try the guided demo", "Probar la demo guiada")}
           </a>
-          <a href="/learn">{l("Try a lesson", "Probar una lección")}</a>
           <a href="/review">
             {l("Review work before the AI", "Revisar antes que la IA")}
           </a>
-          <a href="#reader">{l("Test the scanner", "Probar el lector")}</a>
-          <a href="#video">{l("Watch video", "Ver video")}</a>
           <a href="#evidence">{l("See test results ↓", "Ver resultados ↓")}</a>
         </div>
       </section>
@@ -142,7 +131,6 @@ export default function Impact() {
         </a>
       </section>
       <Evidence />
-      <InkCheck />
       <section className="card comparisonNotes">
         <h2>
           {l("Research behind the design", "Fundamentos de investigación")}
@@ -167,52 +155,6 @@ export default function Impact() {
             "La guía de álgebra recomienda discutir errores en ejemplos resueltos. El laboratorio invita a identificar el primer cambio que rompe la equivalencia antes de ver comentarios.",
           )}
         </p>
-        <p>
-          <a href="https://doi.org/10.1007/BF01099821">
-            Corbett &amp; Anderson (1994)
-          </a>{" "}
-          ·{" "}
-          {l(
-            "Knowledge tracing informs the practice meter. Its starting probabilities are design assumptions. The meter estimates mastery and should never determine grades.",
-            "El seguimiento del conocimiento inspira el medidor. Las probabilidades iniciales son supuestos. La estimación de dominio no debe determinar calificaciones.",
-          )}
-        </p>
-      </section>
-      <section className="card screening" id="video">
-        <small className="eyebrow">
-          {l(
-            "Prototype walkthrough · 2 min 32 s",
-            "Recorrido del prototipo · 2 min 32 s",
-          )}
-        </small>
-        <h2>
-          {l(
-            "From a student’s mistake to tomorrow’s lesson",
-            "Del error de un estudiante a la lección de mañana",
-          )}
-        </h2>
-        <p>
-          {l(
-            "Automated rehearsal with English captions. Try the interactive tour in English or Spanish.",
-            "Ensayo automatizado con subtítulos en inglés. Prueba el recorrido interactivo en español o inglés.",
-          )}
-        </p>
-        <video
-          controls
-          playsInline
-          preload="metadata"
-          aria-label={l(
-            "MisconceptionAI walkthrough",
-            "Demostración de MisconceptionAI",
-          )}
-          src="/walkthrough.mp4"
-        />
-        <div className="actions">
-          <a href="/walkthrough.mp4">{l("Open video", "Abrir video")}</a>
-          <a href="/walkthrough.txt">
-            {l("Read transcript", "Leer transcripción")}
-          </a>
-        </div>
       </section>
       <section className="pilot card">
         <h2>
@@ -234,7 +176,7 @@ export default function Impact() {
           )}
         </strong>
       </section>
-      <div className="split policies">
+      <div className="split policies" id="privacy">
         {policies.map(([name, text], i) => {
           const Icon = [LockKeyhole, ShieldCheck, Users, Accessibility][i];
           return (
@@ -250,25 +192,9 @@ export default function Impact() {
         <b>{l("Methods & credits", "Métodos y créditos")}</b>
         <p>
           {l(
-            "Built with coding assistance from OpenAI Codex. The demo uses synthetic data, a convolutional symbol reader, a nearest-centroid classifier and Bayesian knowledge tracing. No external language model is needed for the guided tour.",
-            "Creado con ayuda de OpenAI Codex. La demo usa datos sintéticos, un lector convolucional de símbolos, un clasificador de centroides y seguimiento bayesiano. El recorrido no requiere un modelo de lenguaje externo.",
+            "Built with coding assistance from OpenAI Codex. The demo uses synthetic data, a nearest-centroid classifier and Bayesian knowledge tracing. No external language model is needed for the guided tour.",
+            "Creado con ayuda de OpenAI Codex. La demo usa datos sintéticos, un clasificador de centroides y seguimiento bayesiano. El recorrido no requiere un modelo de lenguaje externo.",
           )}
-        </p>
-        <p>
-          {l("Design inspirations", "Inspiraciones de diseño")} ·{" "}
-          <a href="https://support.khanacademy.org/hc/en-us/articles/115002552631-What-are-Course-and-Unit-Mastery">
-            {l(
-              "Khan Academy’s skill progress",
-              "Progreso de habilidades en Khan Academy",
-            )}
-          </a>{" "}
-          ·{" "}
-          <a href="https://ahaboard.app/ai-math-tutor">
-            {l(
-              "Ahaboard’s interactive whiteboard",
-              "Pizarra interactiva de Ahaboard",
-            )}
-          </a>
         </p>
         <a href="https://orise.orau.gov/si-challenge/complete-the-challenge/requirements.html">
           {l(

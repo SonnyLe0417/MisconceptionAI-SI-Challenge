@@ -1,4 +1,5 @@
 import { clean } from "./math";
+import { errorPatterns } from "./error-patterns";
 
 // Small supervised nearest-centroid model. Synthetic training pairs only.
 // Left and right are the student's adjacent lines, never a suggested repair.
@@ -65,6 +66,12 @@ function fit(rows: Pair[]) {
 }
 const model = fit(training);
 export function classify(before: string, after: string) {
+  const evidence = errorPatterns(before, after);
+  if (evidence.length === 1)
+    return {
+      skill: evidence[0],
+      match: { uncertain: false, similarity: 0, source: "operation" as const },
+    };
   const input = features(before, after);
   const scores = Array.from(model, ([skill, vector]) => {
     let similarity = 0;
@@ -73,14 +80,22 @@ export function classify(before: string, after: string) {
   }).sort((a, b) => b.similarity - a.similarity);
   const [best, second] = scores;
   // Do not ask about adding denominators unless the line contains two fractions.
-  const incompatible =
-    best.skill === 1 && (before.match(/\//g) ?? []).length < 2;
+  const incompatible = best.skill === 1 && !before.includes("+");
   const uncertain =
+    evidence.length > 1 ||
     incompatible ||
+    // An unexplained change to both sides needs a question about the operation.
+    // Surface resemblance alone is weak evidence for an equation diagnosis.
+    before.includes("=") ||
+    after.includes("=") ||
     best.similarity < 0.48 ||
     best.similarity - second.similarity < 0.1;
   return {
     skill: uncertain ? 16 : best.skill,
-    match: { uncertain, similarity: Math.round(100 * best.similarity) },
+    match: {
+      uncertain,
+      similarity: Math.round(100 * best.similarity),
+      source: "similarity" as const,
+    },
   };
 }

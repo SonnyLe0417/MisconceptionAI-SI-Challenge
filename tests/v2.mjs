@@ -18,8 +18,8 @@ try {
     assert.ok(widths[0] <= widths[1], JSON.stringify(widths));
   }
   const text = (s) => page.getByText(s, { exact: true });
-  await page.goto(base);
-  await page.getByText("Draw / Whiteboard").click();
+  await page.goto(base + "/workspace");
+  await page.getByRole("button", { name: "Whiteboard", exact: true }).click();
   const canvas = page.locator("canvas"),
     box = await canvas.boundingBox();
   await page.mouse.move(box.x + 20, box.y + 20);
@@ -30,26 +30,6 @@ try {
   await page.getByLabel("Step 1", { exact: true }).fill("x+".repeat(90) + "1");
   await layout();
   console.log("Whiteboard and long math OK");
-  await page.route("**/api/practice/generate", (r) => r.abort(), { times: 1 });
-  await page.goto(base + "/practice");
-  await text("Retry").click();
-  await page.getByRole("button", { name: "Fraction", exact: true }).click();
-  const answer = page.getByLabel("Your answer");
-  assert.equal(await answer.inputValue(), "()/()");
-  await answer.fill("999");
-  await page.getByText(/Scratchpad off/).click();
-  await page.getByLabel("Step 1", { exact: true }).fill("999");
-  await answer.press("Enter");
-  await text("Revisit step 1.").waitFor();
-  assert.equal(await page.locator(".similar").count(), 0);
-  await answer.press("Enter");
-  await page.locator(".similar").click();
-  await text("Different problem").waitFor();
-  await layout();
-  await page.getByText("Retry original problem").click();
-  await page.locator(".drawer").click();
-  await layout();
-  console.log("Retry, input, scratchpad and example OK");
   await page.goto(base + "/teacher");
   const pending = page.waitForEvent("download");
   await text("Export CSV").click();

@@ -3,7 +3,6 @@ import { mkdirSync, writeFileSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
-import { problem } from "../lib/math.ts";
 const url = process.argv[2] || "http://localhost:3250";
 const folder = mkdtempSync(join(tmpdir(), "mis-demo-"));
 console.log(folder);
@@ -64,17 +63,16 @@ try {
     "A lost a term while distributing. B divided correctly, then changed only one side. Each gets a different question.",
     [".paths"],
   );
-  await p.goto(url, { waitUntil: "networkidle" });
+  await p.goto(url + "/workspace", { waitUntil: "networkidle" });
   await shot(
     "The classroom problem",
     "A wrong answer can hide several good steps. How can a teacher find the first misunderstanding on every worksheet?",
     [".welcome", ".steps"],
   );
   await p.goto(url + "/?judge=1", { waitUntil: "networkidle" });
-  await p.locator(".scanDetails").waitFor();
   await shot(
     "A student’s view",
-    "A small neural network reads this synthetic image in the browser. Students can correct the transcript before sending the math for review.",
+    "Start with a prepared handwriting sample. Students can edit each line before the app checks their reasoning.",
     [".split"],
   );
   await p.getByText("Check sample").click();
@@ -84,22 +82,6 @@ try {
     "The first line is valid. The second changes the equation. The last line fades so the student can focus on one decision.",
     [".split"],
   );
-  await p.locator(".boardHelp>button").click();
-  await shot(
-    "Model the idea",
-    "Instead of seeing a solution, the student builds equal packs. Which part of each group is missing?",
-    [".boardContent"],
-  );
-  await p.getByLabel("Pack 2 dots").click();
-  await p.getByLabel("Pack 3 dots").click();
-  await p.getByText("Check my model").click();
-  await shot(
-    "Explain the pattern",
-    "The groups now match. To continue, the student explains what repeating a group means and returns to the original step.",
-    [".boardContent"],
-  );
-  await p.getByText("Copies of the entire group").click();
-  await p.getByText("Back to my work").click();
   await p.getByText("Hint 1 of 3").click();
   await p.getByText("Hint 2 of 3").click();
   await shot(
@@ -113,37 +95,27 @@ try {
     "A classifier learns six patterns from 136 synthetic pairs of math steps. It compares nearby operators and how numbers carry over.",
     [".modelNote", ".safety"],
   );
+  await p.locator(".profile-menu > summary").click();
   await p.getByText("Español").click();
+  await p.keyboard.press("Escape");
   await p.locator(".explain summary").click();
   await shot(
     "Language access",
     "Switch to Spanish without losing the work or hints. The math stays the same, and students can still test their own revision.",
     ["main > section.card"],
   );
+  await p.locator(".profile-menu > summary").click();
   await p.getByText("English", { exact: true }).click();
-  const generation = p.waitForResponse((r) =>
-    r.url().endsWith("/api/practice/generate"),
-  );
-  await p.locator(".tourActions a").click();
-  const generated = await generation;
-  const { skill, p: prior } = generated.request().postDataJSON();
-  const { n } = await generated.json();
-  const input = p.getByLabel("Your answer");
-  await input.waitFor();
+  await p.keyboard.press("Escape");
+  await p.getByLabel("Fix Step 2").fill("2x+6=14");
+  await p.getByRole("button", { name: "Check fix", exact: true }).click();
+  await p.getByText("You corrected step 2", { exact: true }).waitFor();
   await shot(
-    "One skill at a time",
-    "The same idea appears with new numbers. The student can use symbols, a scratchpad or a keyboard to show their thinking.",
-    [".problem"],
+    "Verify a correction",
+    "The student revises the first wrong step. The checker verifies the revision and leaves later steps available for review.",
+    [".good"],
   );
-  await input.fill(String(problem(skill, prior, n)[1]));
-  await input.press("Enter");
-  await p.locator(".delta").waitFor();
-  await shot(
-    "What changed",
-    "After a correct attempt, Bayesian knowledge tracing updates the skill estimate. A single success still leaves room for practice.",
-    [".mastery", ".bkt"],
-  );
-  await p.getByText("Class report", { exact: true }).click();
+  await p.getByRole("link", { name: "Open class report" }).click();
   await p.locator(".actionCard").waitFor();
   await shot(
     "A teacher’s view",
@@ -168,13 +140,6 @@ try {
     "Knowing when to step back",
     "Two general checks once counted as correct guesses. We changed the scoring rule so every deferral is visible.",
     ["#evidence .modelNote"],
-  );
-  await p.getByText("Scan 24 images").click();
-  await p.locator(".inkPair").waitFor();
-  await shot(
-    "Test the reader",
-    "The same math appears with different spacing. Overlapping symbols can break the scan. That is why students check the transcript.",
-    [".inkPair"],
   );
   await p.goto(url + "/review", { waitUntil: "networkidle" });
   await p.locator(".blindWork button").nth(1).click();
