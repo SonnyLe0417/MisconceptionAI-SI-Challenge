@@ -19,17 +19,61 @@ import { Export, Warmup } from "./Tools";
 import { SampleJourney } from "./SampleJourney";
 import { useApi } from "../shared";
 import type { analytics } from "../../lib/db";
+import {
+  clearLiveTelemetry,
+  getLiveTelemetry,
+  subscribeLiveTelemetry,
+  type LiveTelemetryEvent,
+} from "../../lib/live-telemetry";
+
+function mergeLiveTelemetry(
+  base: Awaited<ReturnType<typeof analytics>>,
+  events: LiveTelemetryEvent[],
+): Awaited<ReturnType<typeof analytics>> {
+  if (!events.length) return base;
+  const counts = new Map<number, { count: number; resolved: number }>();
+  for (const r of base.rank) {
+    counts.set(r.skill, { count: r.n, resolved: 0 });
+  }
+  const baseTotal = base.total;
+  const baseResolvedCount = base.rate === null ? 0 : Math.round((base.rate / 100) * baseTotal);
+  let liveResolved = 0;
+  for (const ev of events) {
+    const prev = counts.get(ev.skill) ?? { count: 0, resolved: 0 };
+    counts.set(ev.skill, {
+      count: prev.count + 1,
+      resolved: prev.resolved + (ev.resolved ? 1 : 0),
+    });
+    if (ev.resolved) liveResolved++;
+  }
+  const total = baseTotal + events.length;
+  const rank = Array.from(counts.entries())
+    .map(([skill, entry]) => ({
+      skill,
+      name: skills[skill]?.[0] ?? "Other",
+      n: entry.count,
+      pct: total > 0 ? Math.round((entry.count / total) * 100) : 0,
+    }))
+    .sort((a, b) => b.n - a.n);
+  const rate = total > 0 ? Math.round(((baseResolvedCount + liveResolved) / total) * 100) : null;
+  return { ...base, total, rank, rate };
+}
+
 export default function Teacher() {
   const { l, es, tr } = useLanguage();
   const { code, judge, run, busy, notice, ready } = useApi(),
-    [data, set] = useState<Awaited<ReturnType<typeof analytics>>>(),
+    [rawData, set] = useState<Awaited<ReturnType<typeof analytics>>>(),
+    [liveEvents, setLiveEvents] = useState<LiveTelemetryEvent[]>([]),
     [items, show] = useState<{ latex: string; question: string; skillName?: string }[]>([]);
   useEffect(() => {
     if (!ready) return;
     set(undefined);
     show([]);
     run("teacher/analytics", {}, set);
+    setLiveEvents(getLiveTelemetry(code));
+    return subscribeLiveTelemetry(() => setLiveEvents(getLiveTelemetry(code)));
   }, [ready, code]);
+  const data = rawData ? mergeLiveTelemetry(rawData, liveEvents) : undefined;
   return (
     <>
       {judge && (
@@ -65,7 +109,49 @@ export default function Teacher() {
             )}
           </p>
         </div>
-        {data && <Export data={data} code={code} />}
+        {data && (
+          <div style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+            {liveEvents.length > 0 && (
+              <span
+                role="status"
+                style={{
+                  display: "inline-flex",
+                  alignItems: "center",
+                  gap: 6,
+                  padding: "6px 12px",
+                  borderRadius: 999,
+                  fontSize: 13,
+                  fontWeight: 700,
+                  background: "#edf7f1",
+                  border: "1px solid #1f5f46",
+                  color: "#13412f",
+                }}
+              >
+                <span
+                  aria-hidden="true"
+                  style={{
+                    width: 8,
+                    height: 8,
+                    borderRadius: "50%",
+                    background: "#1f9d63",
+                    display: "inline-block",
+                  }}
+                />
+                {l(`Live Activity · +${liveEvents.length}`, `Actividad en vivo · +${liveEvents.length}`)}
+              </span>
+            )}
+            <button
+              type="button"
+              onClick={() => {
+                clearLiveTelemetry();
+                setLiveEvents([]);
+              }}
+            >
+              {l("Reset Sample Data", "Reiniciar datos de ejemplo")}
+            </button>
+            <Export data={data} code={code} />
+          </div>
+        )}
       </div>
       <div className="teacher-meta">
         <a className="profile-text-link" href="/review">
@@ -77,7 +163,7 @@ export default function Teacher() {
         {data?.temporary && !judge && (
           <small>
             {l(
-              "Temporary demo data · resets when the server restarts",
+              "Temporary sample data · resets when the server restarts",
               "Datos de muestra temporales · se reinician al reiniciar el servidor",
             )}
           </small>
@@ -85,8 +171,8 @@ export default function Teacher() {
         {code === "DEMO" && (!judge || !data?.sampleEvent) && (
           <small>
             {l(
-              "Demo class · Includes synthetic submissions",
-              "Clase demo · Incluye entregas simuladas",
+              "Sample class · Includes synthetic submissions",
+              "Clase de ejemplo · Incluye entregas simuladas",
             )}
           </small>
         )}

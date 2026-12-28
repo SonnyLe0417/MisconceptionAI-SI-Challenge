@@ -49,11 +49,11 @@ export function Tour({
   return (
     <section
       className="tour"
-      aria-label={l("Judge walkthrough", "Recorrido para jueces")}
+      aria-label={l("Guided walkthrough", "Recorrido guiado")}
     >
       <div>
         <small>
-          {l("Judge demo", "Demo para jueces")} · {step}/3
+          {l("Guided walkthrough", "Recorrido guiado")} · {step}/3
         </small>
         <div className="stepsBar" aria-hidden="true">
           {titles.map((t, i) => (

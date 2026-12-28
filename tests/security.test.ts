@@ -4,6 +4,7 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   ApiError,
   joinClassroom,
+  getPublicScanStatus,
   reservePublicScan,
   reservePublicTutor,
   resetJoinLimits,
@@ -252,13 +253,13 @@ test("reservePublicScan enforces per-IP limits and isolates clients", () => {
       new Request("https://app.example/api/scan", {
         headers: { "x-forwarded-for": "203.0.113.20" },
       });
-    for (let i = 0; i < 15; i++) {
+    for (let i = 0; i < 3; i++) {
       assert.doesNotThrow(() => reservePublicScan(reqA()));
     }
     assert.throws(
       () => reservePublicScan(reqA()),
       (err: unknown) =>
-        err instanceof ApiError && err.status === 429 && err.retryAfter === 60,
+        err instanceof ApiError && err.status === 429 && (err.retryAfter ?? 0) >= 60,
     );
     assert.doesNotThrow(() => reservePublicScan(reqB()));
   } finally {
@@ -647,4 +648,32 @@ test("parseScanResult preserves imageType, problemText, and studentSteps", () =>
 
   assert.throws(() => parseScanResult(null));
   assert.throws(() => parseScanResult({}));
+});
+
+test("user API key encryption round-trips and rejects tampering", async () => {
+  const { encryptApiKey, decryptApiKey } = await import("../lib/user-api-key");
+  const sample = "AIzaSyFakeTestKey1234567890";
+  const packed = encryptApiKey(sample);
+  assert.notEqual(packed, sample);
+  assert.equal(decryptApiKey(packed), sample);
+  assert.equal(decryptApiKey(packed.slice(0, -1) + (packed.endsWith("A") ? "B" : "A")), null);
+});
+
+test("getPublicScanStatus tracks the 3 scans per day public limit", () => {
+  resetPublicScanLimits();
+  try {
+    const req = () =>
+      new Request("https://app.example/api/transcribe", {
+        headers: { "x-forwarded-for": "198.51.100.42" },
+      });
+    assert.equal(getPublicScanStatus(req()).limit, 3);
+    assert.equal(getPublicScanStatus(req()).remaining, 3);
+    reservePublicScan(req());
+    assert.equal(getPublicScanStatus(req()).remaining, 2);
+    reservePublicScan(req());
+    reservePublicScan(req());
+    assert.equal(getPublicScanStatus(req()).remaining, 0);
+  } finally {
+    resetPublicScanLimits();
+  }
 });

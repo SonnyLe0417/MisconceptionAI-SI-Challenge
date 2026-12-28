@@ -199,7 +199,7 @@ export default function Compare({
         </p>
         <p>
           {l(
-            "Both the first error and its label must match. These are controlled examples from three templates, scored at build time with the demo model. They test whether the steps carry useful information. They do not measure handwriting accuracy or learning gains.",
+            "Both the first error and its label must match. These are controlled examples from three templates, scored at build time with the local symbolic model. They test whether the steps carry useful information. They do not measure handwriting accuracy or learning gains.",
             "Deben coincidir el primer error y su categoría. Son ejemplos controlados de tres plantillas evaluados con el modelo de demostración al compilar. Miden la información de los pasos, no la lectura de escritura ni el aprendizaje.",
           )}
         </p>

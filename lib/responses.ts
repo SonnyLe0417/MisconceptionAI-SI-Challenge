@@ -17,6 +17,22 @@ export const hintStartSchema = z.object({
   goalQuestion: z.string().min(1).max(400),
   firstMoveTip: z.string().min(1).max(400),
 });
+export const workedSolutionSchema = z.object({
+  topic: z.string().trim().min(1).max(120),
+  problemRestated: z.string().trim().min(1).max(1200),
+  steps: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(120),
+        work: z.string().trim().min(1).max(600),
+        explanation: z.string().trim().min(1).max(600),
+      }),
+    )
+    .min(1)
+    .max(10),
+  finalAnswer: z.string().trim().min(1).max(400),
+  keyTakeaway: z.string().trim().min(1).max(500),
+});
 export const universalFinding = z.object({
   line: z.int().min(0).max(19).optional(),
   label: z.string().min(1).max(140),
@@ -114,6 +130,7 @@ export const responses = {
     demoFallback: z.boolean().optional(),
   }),
   "hint-start": hintStartSchema,
+  "solve-first": workedSolutionSchema,
   tutor: universalAnalysis,
   "check-steps": universalAnalysis,
   "tutor-followup": universalFollowUp,

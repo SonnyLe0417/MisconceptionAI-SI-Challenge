@@ -3,6 +3,8 @@ import { sampleEvent } from "../../../lib/tourEvent";
 import { checkGuidance } from "../../../lib/safety";
 import { z } from "zod";
 import { aiApiKey, DemoProvider, provider } from "../../../lib/provider";
+import { getActiveUserApiKey } from "../../../lib/user-api-key";
+import { runWithUserApiKey } from "../../../lib/user-key-context";
 import { skills } from "../../../lib/taxonomy";
 import {
   record,
@@ -140,15 +142,18 @@ export async function POST(req: Request) {
           body,
         );
         if (judge) return json({ lines: [] });
-        if (member && connected) {
-          await reserveAi(member, 1);
-          return json(await provider.scanWithMeta(image));
-        }
-        if (publicMode && aiApiKey()) {
-          reservePublicScan(req);
-          return json(await provider.scanWithMeta(image));
-        }
-        return json({ lines: await new DemoProvider().scan(image) });
+        const userKey = await getActiveUserApiKey(req);
+        return await runWithUserApiKey(userKey, async () => {
+          if (member && connected) {
+            await reserveAi(member, 1);
+            return json(await provider.scanWithMeta(image));
+          }
+          if (publicMode && aiApiKey()) {
+            if (!userKey) reservePublicScan(req);
+            return json(await provider.scanWithMeta(image));
+          }
+          return json({ lines: await new DemoProvider().scan(image) });
+        });
       }
       case "tutor": {
         if (judge)
@@ -165,17 +170,20 @@ export async function POST(req: Request) {
           }),
           body,
         );
-        if (!aiApiKey())
-          throw new ApiError(
-            503,
-            "AI tutoring is not configured on this server. Add GEMINI_API_KEY or AI_API_KEY to check any math topic.",
-          );
-        if (member && connected) {
-          await reserveAi(member, 1);
-        } else {
-          reservePublicTutor(req);
-        }
-        return json(await provider.tutor(data.work, data.language, data.image));
+        const userKey = await getActiveUserApiKey(req);
+        return await runWithUserApiKey(userKey, async () => {
+          if (!aiApiKey())
+            throw new ApiError(
+              503,
+              "AI tutoring is not configured on this server. Add your own API key in Settings or set GEMINI_API_KEY / AI_API_KEY.",
+            );
+          if (member && connected) {
+            await reserveAi(member, 1);
+          } else if (!userKey) {
+            reservePublicTutor(req);
+          }
+          return json(await provider.tutor(data.work, data.language, data.image));
+        });
       }
       case "tutor-followup": {
         if (judge)
@@ -190,25 +198,28 @@ export async function POST(req: Request) {
           }),
           body,
         );
-        if (!aiApiKey())
-          throw new ApiError(
-            503,
-            "AI tutoring is not configured on this server.",
+        const userKey = await getActiveUserApiKey(req);
+        return await runWithUserApiKey(userKey, async () => {
+          if (!aiApiKey())
+            throw new ApiError(
+              503,
+              "AI tutoring is not configured on this server. Add your own API key in Settings.",
+            );
+          if (member && connected) {
+            await reserveAi(member, 1);
+          } else if (!userKey) {
+            reservePublicTutor(req);
+          }
+          return json(
+            await provider.followUp(
+              data.work,
+              data.summary,
+              data.message,
+              data.history,
+              data.language,
+            ),
           );
-        if (member && connected) {
-          await reserveAi(member, 1);
-        } else {
-          reservePublicTutor(req);
-        }
-        return json(
-          await provider.followUp(
-            data.work,
-            data.summary,
-            data.message,
-            data.history,
-            data.language,
-          ),
-        );
+        });
       }
       case "diagnose": {
         const data = input(z.strictObject({ work }), body);

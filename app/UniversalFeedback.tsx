@@ -19,6 +19,7 @@ import { inferSkillFromTopic } from "../lib/correlation";
 import type { universalAnalysis, universalFollowUp } from "../lib/responses";
 import { useLanguage } from "./locale";
 import { MathLine } from "./shared";
+import { VisualConceptBridge } from "./components/math/VisualConceptBridge";
 
 type Analysis = z.infer<typeof universalAnalysis>;
 type FollowUp = z.infer<typeof universalFollowUp>;
@@ -421,6 +422,14 @@ export function UniversalFeedback({
             );
           })}
         </div>
+      )}
+
+      {analysis.status !== "correct" && (
+        <VisualConceptBridge
+          topic={analysis.topic}
+          misconceptionId={inferSkillFromTopic(analysis.topic).id}
+          skill={inferSkillFromTopic(analysis.topic).skill}
+        />
       )}
 
       {lessonSteps.length > 0 && (

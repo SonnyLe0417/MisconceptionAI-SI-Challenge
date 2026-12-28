@@ -21,14 +21,14 @@ try {
     json: { configured: false, registration: false },
   }), { times: 1 });
   await page.goto(base);
-  await page.getByRole("heading", { name: "Find the first math misstep" }).waitFor();
+  await page.getByRole("heading", { name: "AI shouldn’t do students’ math. It should diagnose how they think." }).waitFor();
   await accountsDisabled;
   const signIn = page.getByRole("button", { name: "Sign in", exact: true });
   const dialog = page.getByRole("dialog", { name: "Classroom account" });
   await signIn.waitFor({ state: "hidden" });
   assert.equal(await page.getByRole("button", { name: "Create account" }).count(), 0);
   const workspaceAccount = page.waitForResponse("**/api/learn");
-  await page.getByRole("link", { name: "Try the worksheet checker" }).click();
+  await page.getByRole("link", { name: "Try Student Workspace" }).click();
   await page.waitForURL(base + "/workspace");
   await page.locator(".drop").waitFor();
   await workspaceAccount;
@@ -76,9 +76,9 @@ try {
   await page.keyboard.press("Escape");
   await page.setViewportSize({ width: 375, height: 812 });
   await page.goto(base);
-  await page.getByRole("heading", { name: "Find the first math misstep" }).waitFor();
+  await page.getByRole("heading", { name: "AI shouldn’t do students’ math. It should diagnose how they think." }).waitFor();
   assert(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-  await page.getByRole("link", { name: "Try the worksheet checker" }).click();
+  await page.getByRole("link", { name: "Try Student Workspace" }).click();
   await page.locator(".drop").waitFor();
   assert(
     await page.evaluate(

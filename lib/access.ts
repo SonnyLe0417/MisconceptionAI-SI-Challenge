@@ -97,14 +97,31 @@ function recordJoinFailure(key: string, now: number) {
   }
 }
 
-const SCAN_WINDOW_MS = 15 * 60 * 1000;
-const SCAN_CLIENT_LIMIT = 15;
+const SCAN_WINDOW_MS = 24 * 60 * 60 * 1000;
+export const PUBLIC_SCAN_DAILY_LIMIT = 3;
+const SCAN_CLIENT_LIMIT = PUBLIC_SCAN_DAILY_LIMIT;
 const SCAN_GLOBAL_LIMIT = 120;
 const SCAN_MAX_KEYS = 1000;
 const publicScans = new Map<string, { count: number; resetAt: number }>();
 
 export function resetPublicScanLimits() {
   publicScans.clear();
+}
+
+export function getPublicScanStatus(req: Request) {
+  const now = Date.now();
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  const clientKey = (forwarded || realIp || "local").slice(0, 64);
+  const used = activeScanCount(clientKey, now);
+  const entry = publicScans.get(clientKey);
+  const resetsAt = entry && entry.resetAt > now ? entry.resetAt : now + SCAN_WINDOW_MS;
+  return {
+    limit: PUBLIC_SCAN_DAILY_LIMIT,
+    used,
+    remaining: Math.max(0, PUBLIC_SCAN_DAILY_LIMIT - used),
+    resetsAt: new Date(resetsAt).toISOString(),
+  };
 }
 
 function activeScanCount(key: string, now: number) {
@@ -143,13 +160,20 @@ export function reservePublicScan(req: Request) {
   const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
   const realIp = req.headers.get("x-real-ip")?.trim();
   const clientKey = (forwarded || realIp || "local").slice(0, 64);
-  if (
-    activeScanCount(clientKey, now) >= SCAN_CLIENT_LIMIT ||
-    activeScanCount("*", now) >= SCAN_GLOBAL_LIMIT
-  ) {
+  const clientUsed = activeScanCount(clientKey, now);
+  if (clientUsed >= SCAN_CLIENT_LIMIT) {
+    const entry = publicScans.get(clientKey);
+    const retryAfter = entry && entry.resetAt > now ? Math.max(60, Math.ceil((entry.resetAt - now) / 1000)) : 86400;
     throw new ApiError(
       429,
-      "Too many image scans right now. Try again in a few minutes or enter the steps manually.",
+      `You have used all ${PUBLIC_SCAN_DAILY_LIMIT} free scans for today on the public key. Add your own free API key in Settings for unlimited scans, or try again tomorrow.`,
+      retryAfter,
+    );
+  }
+  if (activeScanCount("*", now) >= SCAN_GLOBAL_LIMIT) {
+    throw new ApiError(
+      429,
+      "Too many image scans right now. Add your own API key in Settings or try again shortly.",
       60,
     );
   }

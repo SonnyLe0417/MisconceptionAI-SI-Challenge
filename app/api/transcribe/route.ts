@@ -11,6 +11,8 @@ import { splitNumberedQuestions } from "../../../lib/correlation";
 import { reserveAi } from "../../../lib/db";
 import { learningConfigured } from "../../../lib/learning-server";
 import { aiApiKey, provider } from "../../../lib/provider";
+import { getActiveUserApiKey } from "../../../lib/user-api-key";
+import { runWithUserApiKey } from "../../../lib/user-key-context";
 
 const json = (data: unknown, options?: ResponseInit) =>
   Response.json(data, {
@@ -51,41 +53,44 @@ export async function POST(req: Request) {
       });
     }
 
-    if (!aiApiKey()) {
+    const userKey = await getActiveUserApiKey(req);
+    return await runWithUserApiKey(userKey, async () => {
+      if (!aiApiKey()) {
+        return json({
+          lines: [
+            {
+              latex: "4(x + 3) = 28",
+              confidence: 0.95,
+            },
+          ],
+          topic: "Distribution (Demo)",
+          kind: "problem",
+          imageType: "problem_only",
+          questions: [],
+          detectedProblems: [],
+          demoFallback: true,
+        });
+      }
+
+      const publicMode = code === "DEMO";
+      if (!publicMode && learningConfigured()) {
+        throw new ApiError(403, "Open this classroom from your account.");
+      }
+      const member = publicMode ? null : requireMember(req, code, false);
+      if (member) await reserveAi(member, 1);
+      else if (!userKey) reservePublicScan(req);
+
+      const result = await provider.scanWithMeta(image);
+      const sourceLines = result.problemText?.trim()
+        ? result.problemText.split(/\r?\n/)
+        : result.lines.map((l) => l.latex);
+      const questions = splitNumberedQuestions(sourceLines);
       return json({
-        lines: [
-          {
-            latex: "4(x + 3) = 28",
-            confidence: 0.95,
-          },
-        ],
-        topic: "Distribution (Demo)",
-        kind: "problem",
-        imageType: "problem_only",
-        questions: [],
-        detectedProblems: [],
-        demoFallback: true,
+        ...result,
+        imageType: result.imageType ?? "problem_only",
+        questions,
+        detectedProblems: questions.map((q) => ({ number: String(q.number), text: q.text })),
       });
-    }
-
-    const publicMode = code === "DEMO";
-    if (!publicMode && learningConfigured()) {
-      throw new ApiError(403, "Open this classroom from your account.");
-    }
-    const member = publicMode ? null : requireMember(req, code, false);
-    if (member) await reserveAi(member, 1);
-    else reservePublicScan(req);
-
-    const result = await provider.scanWithMeta(image);
-    const sourceLines = result.problemText?.trim()
-      ? result.problemText.split(/\r?\n/)
-      : result.lines.map((l) => l.latex);
-    const questions = splitNumberedQuestions(sourceLines);
-    return json({
-      ...result,
-      imageType: result.imageType ?? "problem_only",
-      questions,
-      detectedProblems: questions.map((q) => ({ number: String(q.number), text: q.text })),
     });
   } catch (e) {
     if (e instanceof ApiError) {

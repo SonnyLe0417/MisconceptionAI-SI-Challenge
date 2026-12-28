@@ -94,7 +94,7 @@ export default function Impact({children}: {children: ReactNode}) {
         </p>
         <div className="actions">
           <a href="/?judge=1" className="primary">
-            {l("Try the guided demo", "Probar la demo guiada")}
+            {l("Try Guided Walkthrough", "Probar recorrido guiado")}
           </a>
           <a href="/review">
             {l("Review work before the AI", "Revisar antes que la IA")}
@@ -278,16 +278,10 @@ export default function Impact({children}: {children: ReactNode}) {
         <b>{l("Methods & credits", "Métodos y créditos")}</b>
         <p>
           {l(
-            "Hybrid neuro-symbolic architecture: deterministic rational/affine checker, a 136-pair nearest-centroid classifier, Bayesian knowledge tracing, and optional Gemini/OpenAI vision OCR and Universal AI tutoring. No external model is needed for the guided demo, and no classroom learning gains are claimed.",
+            "Hybrid neuro-symbolic architecture: deterministic rational/affine checker, a 136-pair nearest-centroid classifier, Bayesian knowledge tracing, and optional Gemini/OpenAI vision OCR and Universal AI tutoring. No external model is needed for the guided walkthrough, and no classroom learning gains are claimed.",
             "Arquitectura híbrida neuro-simbólica: verificador racional y afín determinista, clasificador de centroides de 136 pares, seguimiento bayesiano y OCR/tutoría universal opcional con Gemini u OpenAI. El recorrido guiado no requiere un modelo externo y no se afirman mejoras de aprendizaje en el aula.",
           )}
         </p>
-        <a href="https://orise.orau.gov/si-challenge/complete-the-challenge/requirements.html">
-          {l(
-            "Presidential SI Challenge requirements ↗",
-            "Requisitos del concurso SI ↗",
-          )}
-        </a>
       </footer>
     </>
   );

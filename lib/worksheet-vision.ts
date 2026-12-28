@@ -67,20 +67,51 @@ export async function transcribeWorksheet(image: string, key: string) {
   }
 }
 
+function wrapToLineLimit(text: string, maxLen = 200): string[] {
+  const cleaned = text.replace(/\s+/g, " ").trim();
+  if (!cleaned) return [];
+  const out: string[] = [];
+  let rest = cleaned;
+  while (rest.length > maxLen) {
+    const slice = rest.slice(0, maxLen);
+    const splitAt = Math.max(slice.lastIndexOf(". "), slice.lastIndexOf("; "), slice.lastIndexOf(" "));
+    const cut = splitAt >= 40 ? splitAt + 1 : maxLen;
+    out.push(rest.slice(0, cut).trim());
+    rest = rest.slice(cut).trim();
+  }
+  if (rest) out.push(rest);
+  return out;
+}
+
 export async function transcribeWorksheetWithProvider(image: string) {
   try {
-    const scanned = await provider.scan(image);
-    return worksheetProblems.parse(
-      scanned.length
-        ? [
-            {
-              label: "",
-              kind: "single" as const,
-              lines: scanned.map((line) => ({ math: line.latex, unreadable: false })),
-            },
-          ]
-        : [],
-    );
+    const meta = await provider.scanWithMeta(image);
+    const rawItems = meta.lines.map((line) => line.latex.trim()).filter(Boolean);
+    if (!rawItems.length) return [];
+    const hasProse =
+      meta.kind === "problem" ||
+      rawItems.some((text) => /[a-zA-Z]{3,}\s+[a-zA-Z]{3,}/.test(text));
+    if (hasProse) {
+      const grouped = rawItems.slice(0, 12).map((text, idx) => {
+        const match = /^\s*(\d{1,2})[.)]\s*/.exec(text);
+        const label = match ? match[1] : String(idx + 1);
+        const wrapped = wrapToLineLimit(text, 200).slice(0, 20);
+        return {
+          label,
+          kind: "other" as const,
+          lines: wrapped.map((math) => ({ math, unreadable: false })),
+        };
+      });
+      return worksheetProblems.parse(grouped);
+    }
+    const wrapped = rawItems.flatMap((text) => wrapToLineLimit(text, 200)).slice(0, 20);
+    return worksheetProblems.parse([
+      {
+        label: "",
+        kind: "single" as const,
+        lines: wrapped.map((math) => ({ math, unreadable: false })),
+      },
+    ]);
   } catch (error) {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError"))
       throw new ApiError(504, "The scan timed out. You can enter the steps manually or try again.");

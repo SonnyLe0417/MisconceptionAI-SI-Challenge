@@ -12,6 +12,8 @@ import { reserveAi } from "../../../lib/db";
 import { MathInputError } from "../../../lib/expression";
 import { learningConfigured } from "../../../lib/learning-server";
 import { aiApiKey, DemoProvider, provider } from "../../../lib/provider";
+import { getActiveUserApiKey } from "../../../lib/user-api-key";
+import { runWithUserApiKey } from "../../../lib/user-key-context";
 
 const json = (data: unknown, options?: ResponseInit) =>
   Response.json(data, {
@@ -51,8 +53,10 @@ export async function POST(req: Request) {
     const es = language === "es";
     const mismatch = detectObviousMismatch(confirmedProblem, studentWork);
 
-    // Offline fallback when no AI key is configured
-    if (!aiApiKey()) {
+    const userKey = await getActiveUserApiKey(req);
+    return await runWithUserApiKey(userKey, async () => {
+      // Offline fallback when no AI key is configured
+      if (!aiApiKey()) {
       if (mismatch) {
         return json({
           topic: es ? "Revisión de correlación" : "Correlation check",
@@ -176,9 +180,10 @@ export async function POST(req: Request) {
     }
     const member = publicMode ? null : requireMember(req, code, false);
     if (member) await reserveAi(member, 1);
-    else reservePublicTutor(req);
+    else if (!userKey) reservePublicTutor(req);
 
     return json(await provider.checkSteps(confirmedProblem, studentWork, language, image));
+    });
   } catch (e) {
     if (e instanceof ApiError) {
       return json(

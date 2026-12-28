@@ -598,7 +598,35 @@ body:has(.landing-main), .site-header--home {
 .contrast .landing-pillars p {
   color: black;
 }
+.landing-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  padding-block: 0 28px;
+}
+.landing-compare .card {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.landing-compare h2 {
+  margin: 0;
+  font-size: 1.2rem;
+}
+.landing-compare p {
+  margin: 0;
+  line-height: 1.5;
+}
+.contrast .landing-compare .card {
+  background: white !important;
+  color: black !important;
+  border-color: black !important;
+}
 @media (max-width: 760px) {
+  .landing-compare {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
   .landing-pillars {
     grid-template-columns: minmax(0, 1fr);
     gap: 12px;

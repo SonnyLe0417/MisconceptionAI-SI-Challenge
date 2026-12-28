@@ -17,7 +17,7 @@ try {
     localStorage.mastery0 = "0.68";
     localStorage.room = "TESTROOM";
   });
-  await page.getByRole("link", { name: "Judge Demo Mode", exact: true }).click();
+  await page.getByRole("link", { name: "Try Sample Problem", exact: true }).click();
   await page.waitForURL("**/workspace?judge=1");
   page.on("request", (request) => {
     if (/\/api\/(learn|worksheets)(?:\?|$)/.test(request.url())) privateRequests.push(request.url());

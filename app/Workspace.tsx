@@ -40,10 +40,11 @@ import { WorksheetEvidence, WorksheetPractice, worksheetRequest } from "./Worksh
 import { correctionResult, followUpResult, type Problem } from "../lib/worksheet";
 import { checkWorksheetProblem } from "../lib/worksheet-check";
 import { answerRound, initialWorksheetMastery, practiceRound, type PracticeRound } from "../lib/worksheet-practice";
-import { UniversalFeedback, type TutorMessage } from "./UniversalFeedback";
+import { RichText, UniversalFeedback, type TutorMessage } from "./UniversalFeedback";
 import { looksOutsideExactMath } from "../lib/provider-shared";
 import { inferSkillFromTopic } from "../lib/correlation";
-import { hintStartSchema, universalAnalysis, universalFollowUp } from "../lib/responses";
+import { emitLiveTelemetry } from "../lib/live-telemetry";
+import { hintStartSchema, universalAnalysis, universalFollowUp, workedSolutionSchema } from "../lib/responses";
 import { tier } from "../lib/bkt";
 import type { z } from "zod";
 import "./worksheet.css";
@@ -186,6 +187,8 @@ export default function Workspace() {
   const [imageType, setImageType] = useState<"problem_only" | "problem_with_work">("problem_only");
   const [uploadedWorkDraft, setUploadedWorkDraft] = useState("");
   const [startScaffold, setStartScaffold] = useState<z.infer<typeof hintStartSchema> | null>(null);
+  const [workedSolution, setWorkedSolution] = useState<z.infer<typeof workedSolutionSchema> | null>(null);
+  const [showWorkedSolution, setShowWorkedSolution] = useState(true);
   const [hadPriorErrorTopic, setHadPriorErrorTopic] = useState<string | null>(null);
   const [fixedBanner, setFixedBanner] = useState<{ topic: string; misconceptionId: string; summary: string } | null>(null);
   const [showOriginalPhoto, setShowOriginalPhoto] = useState(false);
@@ -620,6 +623,19 @@ export default function Workspace() {
     );
   }
 
+  function requestWorkedSolution(problemText?: string) {
+    const target = (problemText ?? confirmedProblem).trim();
+    if (!target) return;
+    run(
+      "solve-first",
+      { confirmedProblem: target, language: es ? "es" : "en" },
+      (r) => {
+        setWorkedSolution(r);
+        setShowWorkedSolution(true);
+      },
+    );
+  }
+
   function runCheckSteps(overrideLines?: string[], overrideProblem?: string) {
     const activeProblem = (overrideProblem ?? confirmedProblem).trim();
     const lines = (
@@ -649,8 +665,21 @@ export default function Workspace() {
         if (isIssue) {
           setHadPriorErrorTopic(r.topic);
           setFixedBanner(null);
+          const inferred = inferSkillFromTopic(r.topic);
+          emitLiveTelemetry({
+            classCode: "DEMO",
+            skill: inferred.skill,
+            misconceptionId: inferred.id,
+            resolved: false,
+          });
         } else if (r.status === "correct" && hadPriorErrorTopic) {
           const inferred = inferSkillFromTopic(hadPriorErrorTopic);
+          emitLiveTelemetry({
+            classCode: "DEMO",
+            skill: inferred.skill,
+            misconceptionId: inferred.id,
+            resolved: true,
+          });
           setFixedBanner({
             topic: hadPriorErrorTopic,
             misconceptionId: inferred.id,
@@ -737,6 +766,8 @@ export default function Workspace() {
         setImageType("problem_only");
         setUploadedWorkDraft("");
         setStartScaffold(null);
+        setWorkedSolution(null);
+        setShowWorkedSolution(true);
         setHadPriorErrorTopic(null);
         setFixedBanner(null);
         setShowOriginalPhoto(false);
@@ -962,6 +993,8 @@ export default function Workspace() {
               setImageType("problem_only");
               setUploadedWorkDraft("");
               setStartScaffold(null);
+              setWorkedSolution(null);
+              setShowWorkedSolution(true);
               setHadPriorErrorTopic(null);
               setFixedBanner(null);
               setShowOriginalPhoto(false);
@@ -1123,17 +1156,21 @@ export default function Workspace() {
                     className="primary"
                     disabled={busy || !problemDraft.trim()}
                     onClick={() => {
-                      setConfirmedProblem(problemDraft.trim());
+                      const prob = problemDraft.trim();
+                      setConfirmedProblem(prob);
                       setConfirmed(true);
                       setStartScaffold(null);
+                      setWorkedSolution(null);
+                      setShowWorkedSolution(true);
                       setUniversalResult(undefined);
                       setTutorHistory([]);
                       setPendingFollowUp(undefined);
                       setGuidedStage("solve");
+                      requestWorkedSolution(prob);
                       requestAnimationFrame(() => scratchpadRef.current?.focus());
                     }}
                   >
-                    {l("Looks right — Start Solving", "Se ve bien — Empezar a resolver")}{" "}
+                    {l("Looks right — See Solution & Try", "Se ve bien — Ver solución y practicar")}{" "}
                     <ArrowRight aria-hidden="true" />
                   </button>
                 )}
@@ -1200,7 +1237,81 @@ export default function Workspace() {
             )}
           </section>
 
+          <section className="worked-solution-card mt-5" aria-label={l("Worked solution first", "Solución paso a paso primero")}>
+            <div className="worked-solution-head">
+              <h2>
+                <Sparkles aria-hidden="true" />
+                {workedSolution
+                  ? l(`Step-by-step solution · ${workedSolution.topic}`, `Solución paso a paso · ${workedSolution.topic}`)
+                  : l("Step-by-step worked solution", "Solución paso a paso")}
+              </h2>
+              <div className="pinned-problem-actions">
+                {workedSolution ? (
+                  <button
+                    type="button"
+                    aria-expanded={showWorkedSolution}
+                    onClick={() => setShowWorkedSolution((v) => !v)}
+                  >
+                    {showWorkedSolution
+                      ? l("Hide solution & try myself", "Ocultar solución e intentar")
+                      : l("Show worked solution", "Mostrar solución")}
+                  </button>
+                ) : (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => requestWorkedSolution(confirmedProblem)}
+                  >
+                    {l("Solve it for me first", "Resolver primero por mí")}
+                  </button>
+                )}
+              </div>
+            </div>
+            {!workedSolution && (
+              <p className="worked-solution-restated">
+                {busy
+                  ? l("Solving the problem step by step…", "Resolviendo el problema paso a paso…")
+                  : l(
+                      "Load the complete worked solution first, then try solving it yourself below to get feedback on any mistakes.",
+                      "Carga la solución completa paso a paso primero y luego intenta resolverlo abajo para recibir consejos sobre tus errores.",
+                    )}
+              </p>
+            )}
+            {workedSolution && showWorkedSolution && (
+              <>
+                <p className="worked-solution-restated">
+                  <RichText text={workedSolution.problemRestated} />
+                </p>
+                <ol className="worked-solution-steps">
+                  {workedSolution.steps.map((step, i) => (
+                    <li key={i} className="worked-solution-step">
+                      <div className="worked-solution-step-head">
+                        <span className="lesson-step-num" aria-hidden="true">{i + 1}</span>
+                        <strong>{step.title}</strong>
+                      </div>
+                      <p className="worked-solution-work">
+                        <RichText text={step.work} />
+                      </p>
+                      <p className="worked-solution-exp">
+                        <RichText text={step.explanation} />
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+                <div className="worked-solution-answer">
+                  <strong>{l("Final answer: ", "Respuesta final: ")}</strong>
+                  <RichText text={workedSolution.finalAnswer} />
+                </div>
+                <p className="worked-solution-takeaway">
+                  <strong>{l("Key takeaway: ", "Idea clave: ")}</strong>
+                  <RichText text={workedSolution.keyTakeaway} />
+                </p>
+              </>
+            )}
+          </section>
+
           <section className="card mt-5">
+            <h2 className="mb-3">{l("Now try it yourself", "Ahora inténtalo tú")}</h2>
             <div className="solve-mode-tabs" role="group" aria-label={l("Work mode", "Modo de trabajo")}>
               <button
                 type="button"
@@ -1576,8 +1687,8 @@ export default function Workspace() {
             <small className="mt-8">
               <FlaskConical />{" "}
               {l(
-                "Demo mode · Samples are transcribed. For your own work, enter the lines manually.",
-                "Modo demo · Transcribe las imágenes que subas.",
+                "Sample problems are ready to try, or enter your own steps manually.",
+                "Hay ejemplos listos para probar, o escribe tus propios pasos.",
               )}
             </small>
           ))}

@@ -10,6 +10,8 @@ import {
 import { reserveAi } from "../../../lib/db";
 import { learningConfigured } from "../../../lib/learning-server";
 import { aiApiKey, provider } from "../../../lib/provider";
+import { getActiveUserApiKey } from "../../../lib/user-api-key";
+import { runWithUserApiKey } from "../../../lib/user-key-context";
 
 const json = (data: unknown, options?: ResponseInit) =>
   Response.json(data, {
@@ -37,32 +39,35 @@ export async function POST(req: Request) {
     const { confirmedProblem, language, classCode: code, judge } = parsed.data;
     const es = language === "es";
 
-    if (judge || !aiApiKey()) {
-      return json({
-        prompt: es
-          ? "Vamos a dividir el problema en partes pequeñas antes de escribir ecuaciones."
-          : "Let’s break the problem into smaller pieces before writing any equations.",
-        givensQuestion: es
-          ? "¿Qué números, valores o relaciones conocidas te da el enunciado?"
-          : "Which given numbers, quantities, or relationships appear in the problem statement?",
-        goalQuestion: es
-          ? "¿Qué cantidad o regla exacta te pide encontrar la pregunta?"
-          : "What exact quantity, value, or rule is the question asking you to find?",
-        firstMoveTip: es
-          ? "Escribe en una línea los datos conocidos y una palabra o letra para lo que buscas."
-          : "Start by listing the given information on one line and naming what you are trying to find.",
-      });
-    }
+    const userKey = await getActiveUserApiKey(req);
+    return await runWithUserApiKey(userKey, async () => {
+      if (judge || !aiApiKey()) {
+        return json({
+          prompt: es
+            ? "Vamos a dividir el problema en partes pequeñas antes de escribir ecuaciones."
+            : "Let’s break the problem into smaller pieces before writing any equations.",
+          givensQuestion: es
+            ? "¿Qué números, valores o relaciones conocidas te da el enunciado?"
+            : "Which given numbers, quantities, or relationships appear in the problem statement?",
+          goalQuestion: es
+            ? "¿Qué cantidad o regla exacta te pide encontrar la pregunta?"
+            : "What exact quantity, value, or rule is the question asking you to find?",
+          firstMoveTip: es
+            ? "Escribe en una línea los datos conocidos y una palabra o letra para lo que buscas."
+            : "Start by listing the given information on one line and naming what you are trying to find.",
+        });
+      }
 
-    const publicMode = code === "DEMO";
-    if (!publicMode && learningConfigured()) {
-      throw new ApiError(403, "Open this classroom from your account.");
-    }
-    const member = publicMode ? null : requireMember(req, code, false);
-    if (member) await reserveAi(member, 1);
-    else reservePublicTutor(req);
+      const publicMode = code === "DEMO";
+      if (!publicMode && learningConfigured()) {
+        throw new ApiError(403, "Open this classroom from your account.");
+      }
+      const member = publicMode ? null : requireMember(req, code, false);
+      if (member) await reserveAi(member, 1);
+      else if (!userKey) reservePublicTutor(req);
 
-    return json(await provider.hintStart(confirmedProblem, language));
+      return json(await provider.hintStart(confirmedProblem, language));
+    });
   } catch (e) {
     if (e instanceof ApiError) {
       return json(

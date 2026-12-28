@@ -4,6 +4,7 @@ import { useRef, useState } from "react";
 import { useAccount } from "../AccountState";
 import { AccountSettings } from "../classroom/Account";
 import { DisplaySettings } from "../DisplaySettings";
+import { ApiKeySettings } from "./ApiKeySettings";
 import { useLanguage } from "../locale";
 import "../classroom/classroom.css";
 
@@ -28,13 +29,14 @@ export default function SettingsPage() {
       <h2>{l("Language and display", "Idioma y pantalla")}</h2>
       <DisplaySettings />
     </section>
+    <ApiKeySettings />
     {session?.profile && <AccountSettings key={session.profile.id} profile={session.profile} busy={busy} run={run}
       refresh={async () => { await refreshAccount(); }} notice={setMessage} />}
     {error && <p role="alert" className="learning-error">{error}</p>}
     {message && <p role="status">{message}</p>}
     <section className="card learning-panel">
-      <h2>{l("Demo", "Demo")}</h2>
-      <a className="profile-text-link" href="/?judge=1">{l("Judge Demo Mode", "Demo para jueces")}</a>
+      <h2>{l("Guided walkthrough", "Recorrido guiado")}</h2>
+      <a className="profile-text-link" href="/?judge=1">{l("Try Sample Walkthrough", "Probar recorrido guiado")}</a>
     </section>
   </div>;
 }

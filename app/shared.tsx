@@ -22,7 +22,7 @@ import { tourEvent } from "../lib/tourEvent";
 import { read, save } from "../lib/device";
 export { MathLine } from "./MathRenderer";
 import type { analytics } from "../lib/db";
-import { classroomSession, hintStartSchema, responses, universalAnalysis, universalFollowUp } from "../lib/responses";
+import { classroomSession, hintStartSchema, responses, universalAnalysis, universalFollowUp, workedSolutionSchema } from "../lib/responses";
 import type { Report } from "../lib/evaluation";
 import type { z } from "zod";
 type Responses = {
@@ -40,6 +40,7 @@ type Responses = {
     demoFallback?: boolean;
   };
   "hint-start": z.infer<typeof hintStartSchema>;
+  "solve-first": z.infer<typeof workedSolutionSchema>;
   "check-steps": z.infer<typeof universalAnalysis>;
   diagnose: {
     match?: Match;
@@ -224,14 +225,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {path !== "/" && path !== "/profile" && path !== "/settings" && !judge && !session.accounts && <div ref={roomSwitcherRef} className="room-switcher relative">
               <button
                 className="room"
-                title={code === "DEMO" ? (judge ? l("Demo class", "Clase demo") : l("Join class", "Unirse a clase")) : l("Class ", "Clase ") + code}
+                title={code === "DEMO" ? (judge ? l("Sample class", "Clase de ejemplo") : l("Join class", "Unirse a clase")) : l("Class ", "Clase ") + code}
                 aria-expanded={open}
                 onClick={() => toggle(!open)}
               >
                 <Users />
                 <span title={code}>
                   {code === "DEMO"
-                    ? (judge ? l("Demo class", "Clase demo") : l("Join class", "Unirse a clase"))
+                    ? (judge ? l("Sample class", "Clase de ejemplo") : l("Join class", "Unirse a clase"))
                     : l("Class ", "Clase ") + code}
                 </span>
                 <ChevronDown />
@@ -295,7 +296,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 </form>
               )}
             </div>}
-            {judge && <a className="profile-demo-exit" href={path === "/teacher" ? "/" : path}>{l("Exit demo", "Salir de la demo")}</a>}
+            {judge && <a className="profile-demo-exit" href={path === "/teacher" ? "/" : path}>{l("Exit walkthrough", "Salir del recorrido")}</a>}
             {!judge && !account?.signedIn && (
               <a className="header-login-btn" href="/classroom">
                 <LogIn size={16} aria-hidden="true" />
@@ -341,6 +342,7 @@ export function useApi() {
     scan: ["Reading your photo…", "Organizing equations & questions…"],
     transcribe: ["Reading image…", "Detecting problems…", "Checking for handwritten work…"],
     "hint-start": ["Reading the problem…", "Preparing a starting prompt…"],
+    "solve-first": ["Solving step by step…", "Double-checking every step…", "Writing clear explanations…"],
     "check-steps": ["Checking alignment with problem…", "Verifying steps…", "Writing Socratic feedback…"],
     diagnose: [
       "Checking Step 1…",
@@ -375,7 +377,7 @@ export function useApi() {
     onError?: (status: number, message: string) => boolean,
   ) {
     const writes =
-      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "check-steps" || path === "hint-start" || path === "tutor-followup";
+      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "check-steps" || path === "hint-start" || path === "solve-first" || path === "tutor-followup";
     if (writes && activeSubmission.current !== null) return;
     const version = ++latest.current;
     if (writes) activeSubmission.current = version;
@@ -466,6 +468,7 @@ export function useApi() {
                     scan: "Leyendo la foto…",
                     transcribe: "Leyendo imagen… Detectando problemas…",
                     "hint-start": "Preparando una pista inicial…",
+                    "solve-first": "Resolviendo el problema paso a paso…",
                     "check-steps": "Comprobando alineación y verificando pasos…",
                     diagnose: [
                       "Verificando los pasos…",

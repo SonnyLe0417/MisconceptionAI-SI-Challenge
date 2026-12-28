@@ -268,17 +268,22 @@ export default function Landing() {
   return <div className="landing">
     <section className="landing-hero" aria-labelledby="landing-title">
       <div className="landing-intro">
-        <h1 id="landing-title">{l("Find the first math misstep", "Encuentra el primer error de cálculo")}</h1>
+        <h1 id="landing-title">
+          {l(
+            "AI shouldn’t do students’ math. It should diagnose how they think.",
+            "La IA no debe hacer la tarea. Debe diagnosticar cómo piensan los estudiantes.",
+          )}
+        </h1>
         <p>{l(
           "Upload a photo, sketch, or type any math problem. Exact symbolic math verifies core algebra, while Universal AI coaches word problems, sequences, geometry, calculus, and more.",
           "Sube una foto, dibuja o escribe cualquier problema matemático. La verificación simbólica exacta revisa el álgebra base y la IA universal guía problemas verbales, sucesiones, geometría, cálculo y más.",
         )}</p>
         <div className="landing-actions">
           <a className="primary" href="/workspace">
-            {l("Try the worksheet checker", "Probar el verificador")} <ArrowRight aria-hidden="true" />
+            {l("Try Student Workspace", "Probar espacio de trabajo")} <ArrowRight aria-hidden="true" />
           </a>
-          <a className="landing-secondary" href="/?judge=1">
-            {l("Judge Demo Mode", "Demo para jueces")}
+          <a className="landing-secondary" href="/workspace?judge=1">
+            {l("Try Sample Problem", "Probar ejemplo guiado")}
           </a>
           {session?.signedIn ? <a className="landing-secondary" href="/classroom">
             {l("Open Classroom", "Abrir clase")}
@@ -293,29 +298,52 @@ export default function Landing() {
       <QuickCheck />
     </section>
 
+    <section className="landing-compare" aria-label={l("Typical AI chatbot vs MisconceptionAI", "Chatbot típico vs MisconceptionAI")}>
+      <article className="card" style={{ borderColor: "#b44234", background: "#fdf6f5" }}>
+        <small style={{ color: "#8c2c20", fontWeight: 700 }}>{l("Typical AI Chatbot", "Chatbot de IA típico")}</small>
+        <h2 style={{ marginTop: 6 }}>{l("Dumps the answer immediately", "Entrega la respuesta al instante")}</h2>
+        <p style={{ color: "#5e2a23" }}>
+          {l(
+            "“4(x + 3) = 28 → 4x + 12 = 28 → 4x = 16 → x = 4.” The student copies the final number, skips the missed distributive factor, and learns nothing.",
+            "“4(x + 3) = 28 → 4x + 12 = 28 → 4x = 16 → x = 4.” El estudiante copia el resultado, omite el error distributivo y no aprende el concepto.",
+          )}
+        </p>
+      </article>
+      <article className="card" style={{ borderColor: "#1f5f46", background: "#edf7f1" }}>
+        <small style={{ color: "#13412f", fontWeight: 700 }}>MisconceptionAI</small>
+        <h2 style={{ marginTop: 6 }}>{l("Isolates Step 2 & teaches visually", "Aísla el Paso 2 y enseña visualmente")}</h2>
+        <p style={{ color: "#1d4033" }}>
+          {l(
+            "Flags incomplete distribution at Step 2, shows the interactive Area Model visual bridge, asks a Socratic question without leaking the answer, and logs anonymous class telemetry.",
+            "Detecta la distribución incompleta en el Paso 2, muestra el modelo de área interactivo, hace una pregunta socrática sin filtrar la respuesta y registra telemetría anónima de clase.",
+          )}
+        </p>
+      </article>
+    </section>
+
     <section className="landing-pillars" aria-label={l("Why hybrid AI", "Por qué IA híbrida")}>
       <article>
         <ShieldCheck aria-hidden="true" />
-        <h2>{l("Exact symbolic core", "Núcleo simbólico exacto")}</h2>
+        <h2>{l("Zero-Cheating Pedagogy", "Pedagogía sin trampas")}</h2>
         <p>{l(
-          "Deterministic rational and algebraic equivalence across 17 core skills — zero arithmetic hallucination, and explicit deferral when uncertain.",
-          "Equivalencia racional y algebraica determinista en 17 habilidades clave: sin alucinaciones de cálculo y con abstención explícita si hay duda.",
-        )}</p>
-      </article>
-      <article>
-        <Sparkles aria-hidden="true" />
-        <h2>{l("Any math topic with AI", "Cualquier tema con IA")}</h2>
-        <p>{l(
-          "Snap a photo or type word problems, sequences, quadratics, geometry, calculus, or stats for Socratic hints and follow-up Q&A.",
-          "Toma una foto o escribe problemas verbales, sucesiones, cuadráticas, geometría, cálculo o estadística para recibir pistas socráticas y seguimiento.",
+          "Correlation gates catch unrelated work, exact symbolic math verifies core algebra, and Socratic coaching guides reasoning instead of handing over answers.",
+          "Los filtros de correlación detectan trabajo ajeno, el motor simbólico verifica el álgebra base y la guía socrática fomenta el razonamiento.",
         )}</p>
       </article>
       <article>
         <LockKeyhole aria-hidden="true" />
-        <h2>{l("Private & teacher-ready", "Privado y listo para clase")}</h2>
+        <h2>{l("FERPA/COPPA Zero-PII Privacy", "Privacidad FERPA/COPPA sin datos personales")}</h2>
         <p>{l(
-          "Guides without dumping answers, keeps guest work off the database, never trains on student data, and turns class patterns into 5-minute warm-ups.",
-          "Guía sin regalar respuestas, no guarda el trabajo de invitados, no entrena con datos estudiantiles y convierte los errores comunes en actividades de 5 minutos.",
+          "Keeps guest work off the database, strips metadata from photos, encrypts user API keys with AES-256-GCM, and logs only anonymized class-level misconception patterns.",
+          "No guarda el trabajo de invitados, elimina metadatos de las fotos, cifra las claves API con AES-256-GCM y registra solo patrones anónimos de clase.",
+        )}</p>
+      </article>
+      <article>
+        <Sparkles aria-hidden="true" />
+        <h2>{l("BKT Adaptive Mastery", "Dominio adaptativo BKT")}</h2>
+        <p>{l(
+          "Every fixed mistake hands off cleanly into Bayesian Knowledge Tracing practice calibrated to the exact misconception until mastery sticks.",
+          "Cada error corregido enlaza con práctica adaptativa BKT calibrada al error exacto hasta consolidar el aprendizaje.",
         )}</p>
       </article>
     </section>

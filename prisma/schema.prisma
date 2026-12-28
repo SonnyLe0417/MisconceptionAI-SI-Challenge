@@ -21,3 +21,10 @@ model RequestBudget {
  window Int
  used Int
 }
+model UserApiKey {
+ ownerKey String @id
+ provider String
+ encrypted String
+ last4 String
+ updatedAt DateTime @updatedAt
+}
