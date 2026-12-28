@@ -78,6 +78,16 @@ export default function AdaptivePractice({
 
   const pct = Math.round(mastery * 100);
   const levelLabel = tier(mastery);
+  const levelEsMap: Record<string, string> = {
+    Starting: "Inicial",
+    Foundation: "Base",
+    Building: "En progreso",
+    Developing: "En desarrollo",
+    Proficient: "Competente",
+    Strong: "Sólido",
+    Mastered: "Dominado",
+  };
+  const localizedLevel = levelEsMap[levelLabel] ?? levelLabel;
 
   return (
     <div className="adaptive-practice-wrap">
@@ -94,7 +104,7 @@ export default function AdaptivePractice({
           </span>
           <span className="stage-pill">{id}</span>
           <span className="stage-pill">
-            {l(`Difficulty: ${levelLabel}`, `Nivel: ${levelLabel}`)}
+            {l(`Difficulty: ${levelLabel}`, `Nivel: ${localizedLevel}`)}
           </span>
         </div>
 

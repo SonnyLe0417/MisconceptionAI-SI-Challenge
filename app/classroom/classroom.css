@@ -525,6 +525,8 @@
   border: 1px solid var(--line-strong);
   font-size: 15px;
 }
+.actions a.classroom-checker-link,
+a.classroom-checker-link,
 .classroom-checker-link {
   display: inline-flex;
   align-items: center;

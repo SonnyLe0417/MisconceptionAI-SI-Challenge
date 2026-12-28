@@ -169,6 +169,7 @@ export default function Teacher() {
                     }}
                   />
                   <Tooltip
+                    labelFormatter={(label) => tr(String(label ?? ""))}
                     formatter={(value) => [`${value ?? 0}%`, l("Share", "Porcentaje")]}
                   />
                 </BarChart>

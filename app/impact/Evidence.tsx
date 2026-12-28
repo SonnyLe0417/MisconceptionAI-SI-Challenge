@@ -52,6 +52,11 @@ export default function Evidence() {
         )}
       </p>
       {notice}
+      {busy && !data && (
+        <p role="status" aria-live="polite">
+          {l("Running live model checks…", "Ejecutando pruebas del modelo…")}
+        </p>
+      )}
       {data && (
         <>
           <div className="scores" aria-live="polite">

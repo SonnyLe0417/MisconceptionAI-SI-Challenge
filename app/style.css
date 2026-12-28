@@ -151,6 +151,19 @@ small {
 small svg {
   width: 15px;
   height: 15px;
+  flex-shrink: 0;
+}
+.steps + small {
+  display: block;
+  margin-top: 16px;
+  line-height: 1.5;
+}
+.steps + small.mt-8,
+.steps + small + small {
+  display: flex;
+  align-items: flex-start;
+  margin-top: 10px;
+  line-height: 1.5;
 }
 .intro {
   margin-bottom: 31px;
@@ -1694,12 +1707,20 @@ input::placeholder {
   margin: 8px 0;
 }
 .contrast .mission,
-.contrast .mission :is(small, p, a:not(.primary)),
 .contrast .modelNote,
 .contrast .scores > div {
   background: white;
   color: black;
   border: 1px solid black;
+}
+.contrast .mission :is(small, p, a:not(.primary)) {
+  background: transparent;
+  color: black;
+  border: 0;
+}
+.contrast .mission a:not(.primary) {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .contrast .mission .primary {
   background: #00166f;
@@ -2115,9 +2136,32 @@ button.pathLine[aria-pressed="true"] {
   border-color: black;
 }
 @media (max-width: 480px) {
+  .site-header .site-header-inner {
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+  .site-header .brand {
+    font-size: 15px;
+    gap: 6px;
+    min-width: 0;
+  }
+  .site-header .profile-header-tools {
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .site-header .room,
+  .site-header .profile-menu > summary,
+  .site-header .site-nav-toggle {
+    width: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    padding: 0;
+    justify-content: center;
+  }
   .header-login-btn {
-    padding: 5px 9px;
-    font-size: 12.5px;
+    padding: 5px 8px;
+    font-size: 12px;
     gap: 4px;
+    min-height: 38px;
   }
 }

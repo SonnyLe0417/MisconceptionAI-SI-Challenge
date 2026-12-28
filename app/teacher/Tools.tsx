@@ -131,7 +131,13 @@ export function Warmup({
             onClick={async () => {
               if (project) {
                 set(false);
-                if (document.fullscreenElement) await document.exitFullscreen();
+                if (document.fullscreenElement) {
+                  try {
+                    await document.exitFullscreen();
+                  } catch {
+                    /* Browser may have already exited fullscreen */
+                  }
+                }
               } else {
                 set(true);
                 try {
