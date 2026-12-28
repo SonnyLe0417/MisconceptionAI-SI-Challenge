@@ -159,7 +159,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
       <Room.Provider
         value={{
           code,
-          demo: !session.member || !session.connected || judge,
+          demo: judge || (!(session.member && session.connected) && !session.canTutor && !session.canScan),
           canScan: !judge && (Boolean(session.canScan) || Boolean(session.member && session.connected)),
           canTutor: !judge && (Boolean(session.canTutor) || Boolean(session.member && session.connected)),
           judge,
@@ -210,14 +210,14 @@ export function Shell({ children }: { children: React.ReactNode }) {
             {path !== "/" && path !== "/profile" && path !== "/settings" && !judge && !session.accounts && <div ref={roomSwitcherRef} className="room-switcher relative">
               <button
                 className="room"
-                title={code === "DEMO" ? l("Demo class", "Clase demo") : l("Class ", "Clase ") + code}
+                title={code === "DEMO" ? (judge ? l("Demo class", "Clase demo") : l("Join class", "Unirse a clase")) : l("Class ", "Clase ") + code}
                 aria-expanded={open}
                 onClick={() => toggle(!open)}
               >
                 <Users />
                 <span title={code}>
                   {code === "DEMO"
-                    ? l("Demo class", "Clase demo")
+                    ? (judge ? l("Demo class", "Clase demo") : l("Join class", "Unirse a clase"))
                     : l("Class ", "Clase ") + code}
                 </span>
                 <ChevronDown />

@@ -1010,25 +1010,28 @@ export default function Workspace() {
               )}
             </small>
           )}{" "}
-          {demo && !session?.profile && (
+          {!session?.profile && (canTutor || canScan ? (
             <small className="mt-8">
-              <FlaskConical />{" "}
+              <Sparkles />{" "}
               {canTutor
                 ? l(
-                    "Demo mode · Upload any math photo (equations, word problems, sequences, geometry, calculus, stats) for instant AI review.",
-                    "Modo demo · Sube cualquier foto de matemáticas (ecuaciones, problemas verbales, sucesiones, geometría, cálculo, estadística) para revisión con IA.",
+                    "Upload any math photo (equations, word problems, sequences, geometry, calculus, stats) for instant step-by-step AI tutoring.",
+                    "Sube cualquier foto de matemáticas (ecuaciones, problemas verbales, sucesiones, geometría, cálculo, estadística) para tutoría paso a paso con IA.",
                   )
-                : canScan
-                  ? l(
-                      "Demo mode · Uploaded photos are transcribed automatically. Step checking runs locally.",
-                      "Modo demo · Las fotos subidas se transcriben automáticamente. La revisión de pasos funciona localmente.",
-                    )
-                  : l(
-                      "Demo mode · Samples are transcribed. For your own work, enter the lines manually.",
-                      "Modo demo · Transcribe las imágenes que subas.",
-                    )}
+                : l(
+                    "Uploaded photos are transcribed automatically. Step checking runs locally.",
+                    "Las fotos subidas se transcriben automáticamente. La revisión de pasos funciona localmente.",
+                  )}
             </small>
-          )}
+          ) : demo && (
+            <small className="mt-8">
+              <FlaskConical />{" "}
+              {l(
+                "Demo mode · Samples are transcribed. For your own work, enter the lines manually.",
+                "Modo demo · Transcribe las imágenes que subas.",
+              )}
+            </small>
+          ))}
         </>
       ) : (
         <>
@@ -1079,6 +1082,29 @@ export default function Workspace() {
                     alt={l("Submitted math", "Trabajo enviado")}
                   />
                   <div className="actions">
+                    {canTutor && !judge && (
+                      <button
+                        type="button"
+                        className="primary"
+                        disabled={busy}
+                        onClick={() => {
+                          setConfirmed(true);
+                          const currentLines = work.map((line) => line.trim()).filter(Boolean);
+                          runUniversalTutor(
+                            currentLines.length
+                              ? currentLines
+                              : [
+                                  l(
+                                    "Please inspect this photo and teach me step by step how to solve the question(s) inside it.",
+                                    "Por favor revisa esta foto y enséñame paso a paso cómo resolver la(s) pregunta(s) que contiene.",
+                                  ),
+                                ],
+                          );
+                        }}
+                      >
+                        <Sparkles />{l("Ask AI about this photo", "Preguntar a la IA sobre esta foto")}
+                      </button>
+                    )}
                     {!result && !universalResult && <button disabled={busy} onClick={() => void load(image, true)}>
                       <RotateCw />{l("Rotate", "Girar")}
                     </button>}

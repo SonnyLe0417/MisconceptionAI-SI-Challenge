@@ -1,9 +1,10 @@
 import { diagnoseChange } from "./classifier";
 import { z } from "zod";
-import { MathInputError } from "./expression";
+import { MathInputError, equationSignature } from "./expression";
+import { equivalentSignatures } from "./math";
 import { looksOutsideExactMath } from "./provider-shared";
 import { universalAnalysis, universalFollowUp } from "./responses";
-import { stepReader, verifyCorrection } from "./steps";
+import { splitStep, stepReader, variableNames, verifyCorrection } from "./steps";
 import { skills } from "./taxonomy";
 export { looksOutsideExactMath };
 export type ScanLine = { latex: string; confidence?: number };
@@ -132,6 +133,15 @@ export function guard(skill: number, question = 0) {
   const [, q, ...hints] = skills[skillId.parse(skill)];
   return { question: question === 1 ? "Take another look. " + q : q, hints };
 }
+function isTrueConstantEquality(line: string): boolean {
+  try {
+    const trees = splitStep(line.trim());
+    if (trees.length !== 2 || trees.flatMap(variableNames).length > 0) return false;
+    return equivalentSignatures(equationSignature(trees[0]), equationSignature(trees[1]));
+  } catch {
+    return false;
+  }
+}
 export class DemoProvider {
   async scan(_image: string): Promise<ScanLine[]> {
     return [];
@@ -140,8 +150,16 @@ export class DemoProvider {
     const read = stepReader();
     for (let i = 0; i < work.length; i++) {
       try {
-        const { valid, original, transformed } = read(work[i]);
+        const { valid, reason, original, transformed } = read(work[i]);
         if (!valid) {
+          if (
+            i > 0 &&
+            reason === "value-changed" &&
+            isTrueConstantEquality(work[i - 1]) &&
+            isTrueConstantEquality(work[i])
+          ) {
+            continue;
+          }
           const { skill, match } = diagnoseChange(original, transformed);
           return {
             index: i,
@@ -229,7 +247,7 @@ class RemoteProvider extends DemoProvider {
     return parseScanResult(
       await this.call(
         process.env.VISION_MODEL,
-        'Transcribe ANY visible math work from this image in reading order as JSON {lines:[{latex,confidence}],topic,kind}. This may be arithmetic, algebra, quadratics, systems, inequalities, functions, piecewise rules, sequences, geometry, trigonometry, probability, statistics, calculus, proofs, or word problems/reflections. For short equation steps, return one step per line with plain math text (no $ delimiters, e.g. 4(x+3)=28 or 1/2+1/3). For word problems or multi-part paragraphs, keep one clean item per question/part (max 1100 chars per item), preserving every number, equation, sign, domain, and student mistake accurately. Omit student names, dates, and page headers. Report per-line confidence from 0 to 1. Set kind to "steps" for pure equation/expression lines or "problem" for word problems/mixed text. Set topic to a short label (e.g. "Sequences & Functions", "Distribution").',
+        'Transcribe ONLY visible math work actually present in this image in reading order as JSON {lines:[{latex,confidence}],topic,kind}. Never fabricate, guess, or invent equations that are not visible in the photo (for example, never output placeholder lines like 2+2=4). This may be a dense printed multi-question worksheet, textbook page, or photo of a screen with moiré patterns, covering arithmetic, algebra, quadratics, systems, inequalities, functions, piecewise rules, sequences, geometry, trigonometry, probability, statistics, calculus, proofs, or word problems/reflections. For short equation steps, return one step per line with plain math text (no $ delimiters, e.g. 4(x+3)=28 or 1/2+1/3). For numbered questions, word problems, or multi-part paragraphs, keep each numbered question verbatim as one clean item per question/part (max 1100 chars per item), preserving every number, equation, sign, domain, and student mistake accurately. If parts are truly unreadable, omit them instead of inventing math. Omit student names, dates, and page headers. Report per-line confidence from 0 to 1. Set kind to "steps" for pure equation/expression lines or "problem" for word problems/mixed text. Set topic to a short label (e.g. "Sequences & Functions", "Distribution").',
         {},
         image,
         { timeoutMs: 24000 },

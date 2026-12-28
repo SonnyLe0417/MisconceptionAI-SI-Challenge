@@ -18,6 +18,7 @@ import { checkWorksheetProblem } from "../lib/worksheet-check";
 import { diagnoseChange } from "../lib/classifier";
 import {
   aiApiKey,
+  DemoProvider,
   extractJsonContent,
   looksOutsideExactMath,
   parseScanLines,
@@ -500,4 +501,13 @@ test("WHITEBOARD_LESSONS defines 5 bilingual guided lessons with valid guides an
       assert.ok(en.trim().length > 0 && es.trim().length > 0);
     }
   }
+});
+
+test("DemoProvider.inspect allows separate true constant equalities but still flags false ones", async () => {
+  const demo = new DemoProvider();
+  const separate = await demo.inspect(["2+2=4", "3+2=5"]);
+  assert.equal(separate.index, -1);
+
+  const wrong = await demo.inspect(["2+2=4", "2+2=5"]);
+  assert.equal(wrong.index, 1);
 });
