@@ -29,7 +29,7 @@ import {
 import { samples, skills, tourSamples } from "../lib/taxonomy";
 import { dataUrlToBlob, prepare, prepareLibraryCover } from "../lib/image";
 import { MathLine, useApi } from "./shared";
-import { Whiteboard } from "./Whiteboard";
+import { Whiteboard, type WhiteboardProblem } from "./Whiteboard";
 import { VisualHint } from "./VisualHint";
 import { TopicPicker, FirstGuess } from "./TopicPicker";
 import { sampleLines } from "../lib/topics";
@@ -179,6 +179,7 @@ export default function Workspace() {
   const [preparing, setPreparing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [worksheetPhoto, setWorksheetPhoto] = useState<number>();
+  const [boardProblem, setBoardProblem] = useState<WhiteboardProblem | null>(null);
   const [savingCopy, setSavingCopy] = useState(false);
   const [practice, setPractice] = useState<z.infer<typeof correctionResult>["followUp"]>();
   const [attempt, setAttempt] = useState<z.infer<typeof followUpResult>>();
@@ -577,6 +578,7 @@ export default function Workspace() {
       // Rotation adjusts the reference photo without replacing the student's draft.
       if (rotate) return;
       setWorksheetPhoto(grouped ? version : undefined);
+      setBoardProblem(null);
       pick(-1);
       extracted([]);
       setScanMeta(undefined);
@@ -852,7 +854,11 @@ export default function Workspace() {
                 </button>
               </div>
               {drawing ? (
-                <Whiteboard scan={source => load(source, false, true)} />
+                <Whiteboard
+                  scan={source => load(source, false, true)}
+                  initialProblem={boardProblem}
+                  onClearInitialProblem={() => setBoardProblem(null)}
+                />
               ) : (
                 <div
                   className="upload-area"
@@ -1079,6 +1085,26 @@ export default function Workspace() {
                     {!result && !universalResult && canScan && <button disabled={busy} onClick={() => scanImage(image)}>
                       <ScanLine />{l("Rescan", "Volver a escanear")}
                     </button>}
+                    {!judge && (
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => {
+                          setBoardProblem({
+                            image,
+                            lines: work.map((line) => line.trim()).filter(Boolean),
+                            topic: scanMeta?.topic,
+                          });
+                          invalidateReview();
+                          setWork([]);
+                          pick(-1);
+                          draw(true);
+                        }}
+                      >
+                        <PencilLine aria-hidden="true" />
+                        {l("Solve on whiteboard", "Resolver en pizarra")}
+                      </button>
+                    )}
                     <button onClick={() => file.current?.click()}>{l("Replace image", "Cambiar imagen")}</button>
                   </div>
                 </>

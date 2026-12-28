@@ -26,6 +26,7 @@ import {
 import { universalAnalysis } from "../lib/responses";
 import { tokenizeRichText } from "../lib/rich-text";
 import { topics } from "../lib/topics";
+import { WHITEBOARD_LESSONS, type BoardGuide } from "../lib/whiteboard-lessons";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -430,4 +431,31 @@ test("tokenizeRichText safely parses inline math, bold spans, unmatched tokens, 
   assert.deepEqual(tokenizeRichText("empty `` and **** stay text"), [
     { kind: "text", value: "empty `` and **** stay text" },
   ]);
+});
+
+test("WHITEBOARD_LESSONS defines 5 bilingual guided lessons with valid guides and 3 hints each", () => {
+  const validGuides = new Set<BoardGuide>([
+    "dots",
+    "lines",
+    "grid",
+    "area",
+    "fractions",
+    "number-line",
+    "axes",
+    "triangle",
+  ]);
+  assert.equal(WHITEBOARD_LESSONS.length, 5);
+  const ids = new Set<string>();
+  for (const lesson of WHITEBOARD_LESSONS) {
+    assert.ok(lesson.id && !ids.has(lesson.id), `Duplicate or empty id: ${lesson.id}`);
+    ids.add(lesson.id);
+    assert.ok(validGuides.has(lesson.guide), `Invalid guide: ${lesson.guide}`);
+    assert.ok(lesson.label[0].trim() && lesson.label[1].trim());
+    assert.ok(lesson.topic[0].trim() && lesson.topic[1].trim());
+    assert.ok(lesson.prompt[0].trim() && lesson.prompt[1].trim());
+    assert.equal(lesson.hints.length, 3);
+    for (const [en, es] of lesson.hints) {
+      assert.ok(en.trim().length > 0 && es.trim().length > 0);
+    }
+  }
 });

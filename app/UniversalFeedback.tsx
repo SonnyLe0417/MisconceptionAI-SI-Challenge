@@ -35,7 +35,7 @@ function safePreview(value: string): string | undefined {
   }
 }
 
-function RichText({ text }: { text: string }) {
+export function RichText({ text }: { text: string }) {
   const segments = tokenizeRichText(text);
   return (
     <>
@@ -375,7 +375,7 @@ export function UniversalFeedback({
         <form className="universal-followup-form" onSubmit={submitFollowUp}>
           <input
             aria-label={l("Follow-up question or revised step", "Pregunta o paso corregido")}
-            placeholder={analysis.nextStepPrompt}
+            placeholder={analysis.nextStepPrompt.replace(/`/g, "")}
             maxLength={1000}
             value={question}
             disabled={busy}
