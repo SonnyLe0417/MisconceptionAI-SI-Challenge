@@ -65,6 +65,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
     [judge, tour] = useState(false);
   const [navigationOpen, setNavigationOpen] = useState(false);
   const navigationToggle = useRef<HTMLButtonElement>(null);
+  const roomSwitcherRef = useRef<HTMLDivElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const l = (a: string, b: string) => (es ? b : a);
   useEffect(() => {
     spanish(read("lang") === "es");
@@ -75,14 +77,37 @@ export function Shell({ children }: { children: React.ReactNode }) {
       setReady(true);
       return;
     }
+    const controller = new AbortController();
     fetch("/api/classroom/session", {
       cache: "no-store",
-      signal: AbortSignal.timeout(5000),
+      signal: AbortSignal.any([controller.signal, AbortSignal.timeout(5000)]),
     })
       .then((r) => r.json())
-      .then((value) => setSession(classroomSession.parse(value)))
+      .then((value) => {
+        if (!controller.signal.aborted) setSession(classroomSession.parse(value));
+      })
       .catch(() => {})
-      .finally(() => setReady(true));
+      .finally(() => {
+        if (!controller.signal.aborted) setReady(true);
+      });
+    return () => controller.abort();
+  }, []);
+  useEffect(() => {
+    setNavigationOpen(false);
+    toggle(false);
+  }, [path]);
+  useEffect(() => {
+    function dismiss(event: PointerEvent) {
+      if (!(event.target instanceof Node)) return;
+      if (roomSwitcherRef.current && !roomSwitcherRef.current.contains(event.target)) {
+        toggle(false);
+      }
+      if (headerRef.current && !headerRef.current.contains(event.target)) {
+        setNavigationOpen(false);
+      }
+    }
+    document.addEventListener("pointerdown", dismiss);
+    return () => document.removeEventListener("pointerdown", dismiss);
   }, []);
   useEffect(() => {
     document.documentElement.lang = es ? "es" : "en";
@@ -139,7 +164,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <a className="skip" href="#content">
           {l("Skip to content", "Ir al contenido")}
         </a>
-        <header className={path === "/" ? "site-header site-header--home" : "site-header"} onKeyDown={(event) => {
+        <header ref={headerRef} className={path === "/" ? "site-header site-header--home" : "site-header"} onKeyDown={(event) => {
           if (event.key === "Escape" && navigationOpen && !event.defaultPrevented) {
             setNavigationOpen(false);
             navigationToggle.current?.focus();
@@ -175,7 +200,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </nav>
             <div className="profile-header-tools">
-            {path !== "/" && path !== "/profile" && path !== "/settings" && !judge && !session.accounts && <div className="room-switcher relative">
+            {path !== "/" && path !== "/profile" && path !== "/settings" && !judge && !session.accounts && <div ref={roomSwitcherRef} className="room-switcher relative">
               <button
                 className="room"
                 title={code === "DEMO" ? l("Demo class", "Clase demo") : l("Class ", "Clase ") + code}

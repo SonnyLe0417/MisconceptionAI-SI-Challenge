@@ -26,6 +26,7 @@ function closeStepOptions(details: HTMLDetailsElement) {
 }
 
 async function editPhoto(source: string, { top, right, bottom, left }: typeof zeroCrop, rotate: boolean) {
+  if (!source.startsWith("data:image/")) throw Error();
   const bitmap = await createImageBitmap(await (await fetch(source)).blob());
   try {
     const canvas = document.createElement("canvas");
@@ -274,7 +275,7 @@ export function WorksheetPhoto({ image, replace, retake, student }: {
             {cropEdges.map(edge => <label key={edge}>{labels[edge]} ({margins[edge]}%)
               <input type="range" min={0} max={90 - margins[opposite[edge]]} value={margins[edge]} onChange={event => setMargins({ ...margins, [edge]: Number(event.target.value) })} />
             </label>)}
-            <button onClick={() => void adjustPhoto(false)} disabled={!!active || margins === zeroCrop}>{l("Apply crop", "Aplicar recorte")}</button>
+            <button onClick={() => void adjustPhoto(false)} disabled={!!active || cropEdges.every(edge => margins[edge] === 0)}>{l("Apply crop", "Aplicar recorte")}</button>
           </div>}
           <div className="worksheet-scan">
             <p>{l("Crop out names before scanning. The photo is sent to OpenAI to transcribe the math.", "Recorta los nombres antes de escanear. La foto se envía a OpenAI para transcribir las matemáticas.")}</p>

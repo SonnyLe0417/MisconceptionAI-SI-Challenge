@@ -10,13 +10,15 @@ export function Whiteboard({ scan }: { scan: (file: File) => void }) {
     strokes = useRef<{ points: Point[]; erase: boolean }[]>([]),
     [count, set] = useState(0);
   function redraw() {
-    const ctx = canvas.current!.getContext("2d")!;
+    const ctx = canvas.current?.getContext("2d");
+    if (!ctx) return;
     ctx.clearRect(0, 0, 1200, 720);
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.strokeStyle = "#142854";
 
     for (const { points: stroke, erase } of strokes.current) {
+      if (!stroke.length) continue;
       ctx.lineWidth = erase ? 44 : 5;
       ctx.globalCompositeOperation = erase ? "destination-out" : "source-over";
       ctx.beginPath();
@@ -26,6 +28,14 @@ export function Whiteboard({ scan }: { scan: (file: File) => void }) {
       ctx.stroke();
     }
     set(strokes.current.length);
+  }
+  function finishStroke(e: PointerEvent<HTMLCanvasElement>) {
+    const c = e.currentTarget;
+    if (c.hasPointerCapture(e.pointerId)) c.releasePointerCapture(e.pointerId);
+    if (strokes.current.at(-1)?.points.length === 0) {
+      strokes.current.pop();
+      set(strokes.current.length);
+    }
   }
   function draw(e: PointerEvent<HTMLCanvasElement>) {
     const c = e.currentTarget;
@@ -42,7 +52,8 @@ export function Whiteboard({ scan }: { scan: (file: File) => void }) {
       ((e.clientX - box.left) * 1200) / box.width,
       ((e.clientY - box.top) * 720) / box.height,
     ];
-    const ctx = c.getContext("2d")!;
+    const ctx = c.getContext("2d");
+    if (!ctx) return;
     ctx.lineCap = "round";
     ctx.strokeStyle = "#142854";
     ctx.lineWidth = stroke.erase ? 44 : 5;
@@ -75,6 +86,8 @@ export function Whiteboard({ scan }: { scan: (file: File) => void }) {
         aria-label={l("Write math here", "Escribe aquí")}
         onPointerDown={draw}
         onPointerMove={draw}
+        onPointerUp={finishStroke}
+        onPointerCancel={finishStroke}
       />
       <div className="actions">
         <button

@@ -53,7 +53,10 @@ async function budget(id: string, reserve: boolean) {
 }
 
 function json(body: object, status = 200) {
-  return Response.json(body, { status, headers: { "Cache-Control": "private, no-store" } });
+  return Response.json(body, {
+    status,
+    headers: { "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+  });
 }
 
 function failure(error: unknown, allowance?: ScanBudget) {

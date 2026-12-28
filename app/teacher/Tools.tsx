@@ -6,24 +6,27 @@ import { MathLine } from "../shared";
 import { skills } from "../../lib/taxonomy";
 import type { analytics } from "../../lib/db";
 type Stats = Awaited<ReturnType<typeof analytics>>;
+function csvCell(value: string) {
+  const safe = /^[=+\-@\t\r]/.test(value) ? "'" + value : value;
+  return '"' + safe.replaceAll('"', '""') + '"';
+}
 export function Export({ data, code }: { data: Stats; code: string }) {
   const { tr, l } = useLanguage();
   function download() {
     const rows = skills.map(([name], i) => {
       const row = data.rank.find((r) => r.skill === i);
-      return '"' + tr(name) + '",' + (row?.n ?? 0) + "," + (row?.pct ?? 0);
+      return csvCell(tr(name)) + "," + (row?.n ?? 0) + "," + (row?.pct ?? 0);
     });
     if (data.unclassified)
       rows.push(
-        '"' +
-          l("Unclassified", "Sin clasificar") +
-          '",' +
+        csvCell(l("Unclassified", "Sin clasificar")) +
+          "," +
           data.unclassified +
           "," +
           Math.round((100 * data.unclassified) / (data.total || 1)),
       );
     const link = document.createElement("a");
-    link.download = code + "-last-7-days.csv";
+    link.download = code.replace(/[^A-Za-z0-9_-]/g, "_") + "-last-7-days.csv";
     link.href = URL.createObjectURL(
       new Blob(
         [
@@ -90,8 +93,8 @@ export function Warmup({
   return (
     <div ref={ref} className={"warmup " + (project ? "project" : "")}>
       <h2>{l("5-minute warm-up", "Actividad de cinco minutos")}</h2>
-      {items.map((item) => (
-        <article key={item.question}>
+      {items.map((item, i) => (
+        <article key={`${i}-${item.latex}`}>
           <MathLine s={item.latex} />
           <p>{item.question}</p>
         </article>

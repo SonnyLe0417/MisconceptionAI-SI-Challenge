@@ -359,6 +359,8 @@ export default function Workspace() {
     const version = invalidateReview();
     setPreparing(true);
     try {
+      if (typeof source === "string" && !source.startsWith("data:image/"))
+        throw Error();
       const f = typeof source === "string"
         ? new File([await (await fetch(source)).blob()], "worksheet.jpg", { type: "image/jpeg" })
         : source;
@@ -388,7 +390,7 @@ export default function Workspace() {
     }
   }
   async function capture() {
-    if (matchMedia("(pointer:coarse)").matches || !navigator.mediaDevices)
+    if (matchMedia("(pointer:coarse)").matches || !navigator.mediaDevices?.getUserMedia)
       return camera.current?.click();
     stop();
     const generation = captureGeneration.current;
@@ -513,11 +515,14 @@ export default function Workspace() {
         <video muted autoPlay playsInline ref={video} />
         <button
           onClick={() => {
-            const v = video.current!,
-              c = document.createElement("canvas");
+            const v = video.current;
+            if (!v || !v.videoWidth || !v.videoHeight) return;
+            const c = document.createElement("canvas");
             c.width = v.videoWidth;
             c.height = v.videoHeight;
-            c.getContext("2d")!.drawImage(v, 0, 0);
+            const ctx = c.getContext("2d");
+            if (!ctx) return;
+            ctx.drawImage(v, 0, 0);
             stop();
             const generation = captureGeneration.current;
             c.toBlob((blob) => {

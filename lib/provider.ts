@@ -37,7 +37,10 @@ const remoteTargets = (): RemoteTarget[] => {
     return targets;
   }
   if (mode === "openai") {
-    if (openai) targets.push({ name: "openai", key: openai, baseUrl: process.env.AI_BASE_URL || "https://api.openai.com/v1" });
+    const baseUrl = (process.env.AI_BASE_URL || "https://api.openai.com/v1")
+      .trim()
+      .replace(/\/+$/, "");
+    if (openai) targets.push({ name: "openai", key: openai, baseUrl });
     if (gemini) targets.push({ name: "gemini", key: gemini, baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai" });
   }
   return targets;
@@ -95,6 +98,7 @@ class RemoteProvider extends DemoProvider {
       try {
         const res = await fetch(target.baseUrl + "/chat/completions", {
           method: "POST",
+          redirect: "error",
           signal: AbortSignal.timeout(11000),
           headers: {
             Authorization: "Bearer " + target.key,
@@ -160,6 +164,4 @@ class RemoteProvider extends DemoProvider {
     return { index: local.index, skill: 16, uncertain: true, ...guard(16) };
   }
 }
-export const provider = aiApiKey()
-  ? new RemoteProvider()
-  : new DemoProvider();
+export const provider = new RemoteProvider();

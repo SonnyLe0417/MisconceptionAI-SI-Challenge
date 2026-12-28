@@ -60,12 +60,61 @@ function sign(label: string, payload: string) {
     .digest("base64url");
 }
 const sessionData = z.tuple([classCode, z.string(), z.string(), z.int()]);
+const JOIN_WINDOW_MS = 15 * 60 * 1000;
+const JOIN_ROOM_LIMIT = 15;
+const JOIN_GLOBAL_LIMIT = 100;
+const JOIN_MAX_KEYS = 1000;
+const joinFailures = new Map<string, { count: number; resetAt: number }>();
+
+export function resetJoinLimits() {
+  joinFailures.clear();
+}
+
+function activeFailureCount(key: string, now: number) {
+  const entry = joinFailures.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (entry) joinFailures.delete(key);
+    return 0;
+  }
+  return entry.count;
+}
+
+function recordJoinFailure(key: string, now: number) {
+  if (!joinFailures.has(key) && joinFailures.size >= JOIN_MAX_KEYS) {
+    for (const [k, v] of joinFailures) {
+      if (v.resetAt <= now) joinFailures.delete(k);
+    }
+    if (joinFailures.size >= JOIN_MAX_KEYS) {
+      const oldest = joinFailures.keys().next().value;
+      if (oldest !== undefined && oldest !== "*") joinFailures.delete(oldest);
+    }
+  }
+  const current = joinFailures.get(key);
+  if (!current || current.resetAt <= now) {
+    joinFailures.set(key, { count: 1, resetAt: now + JOIN_WINDOW_MS });
+  } else {
+    current.count += 1;
+  }
+}
+
 export function joinClassroom(room: string, credential: string) {
+  const now = Date.now();
+  if (
+    activeFailureCount(room, now) >= JOIN_ROOM_LIMIT ||
+    activeFailureCount("*", now) >= JOIN_GLOBAL_LIMIT
+  ) {
+    throw new ApiError(429, "Too many attempts. Try again later.", 60);
+  }
   const digest = createHash("sha256").update(credential).digest("hex");
   const member = members().find(
     (m) => m.room === room && equalText(m.digest, digest),
   );
-  if (!member) throw new ApiError(403, "This classroom credential is invalid.");
+  if (!member) {
+    recordJoinFailure(room, now);
+    recordJoinFailure("*", now);
+    throw new ApiError(403, "This classroom credential is invalid.");
+  }
+  joinFailures.delete(room);
   const data = Buffer.from(
     JSON.stringify([
       room,
@@ -79,9 +128,15 @@ export function joinClassroom(room: string, credential: string) {
 export function sessionCookie(req: Request, value?: string) {
   const url = new URL(req.url);
   const authority = req.headers.get("host") ?? url.host;
+  const forwardedProto = req.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
   const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(authority);
   const secure =
     url.protocol === "https:" ||
+    forwardedProto === "https" ||
     process.env.APP_ORIGIN?.startsWith("https://") ||
     process.env.VERCEL ||
     !loopback;
@@ -159,20 +214,50 @@ export function workProof(member: Member, work: string[]) {
 }
 export function sameOrigin(req: Request) {
   const origin = req.headers.get("origin");
+  const referer = req.headers.get("referer");
   const site = req.headers.get("sec-fetch-site");
   const url = new URL(req.url);
-  // Next may canonicalize its internal URL to localhost while the browser uses
-  // 127.0.0.1 or a public hostname. Compare the actual request authority.
-  const expected = process.env.APP_ORIGIN ||
-    url.protocol + "//" + (req.headers.get("host") ?? url.host);
-  if (
-    (site && site !== "same-origin" && site !== "none") ||
-    (origin && origin !== expected)
-  )
-    throw new ApiError(
-      403,
-      "This request must originate from the application.",
-    );
+  let expected: string;
+  try {
+    if (process.env.APP_ORIGIN) {
+      expected = new URL(process.env.APP_ORIGIN).origin;
+    } else {
+      const rawProto = req.headers
+        .get("x-forwarded-proto")
+        ?.split(",")[0]
+        ?.trim()
+        .toLowerCase();
+      const proto =
+        rawProto === "http" || rawProto === "https"
+          ? rawProto
+          : url.protocol.replace(/:$/, "");
+      const host =
+        req.headers.get("x-forwarded-host")?.split(",")[0]?.trim() ||
+        req.headers.get("host") ||
+        url.host;
+      expected = new URL(`${proto}://${host}`).origin;
+    }
+  } catch {
+    throw new ApiError(403, "This request must originate from the application.");
+  }
+  if (site && site !== "same-origin" && site !== "none") {
+    throw new ApiError(403, "This request must originate from the application.");
+  }
+  if (origin) {
+    if (origin !== expected) {
+      throw new ApiError(403, "This request must originate from the application.");
+    }
+    return;
+  }
+  if (referer) {
+    try {
+      if (new URL(referer).origin !== expected) {
+        throw new ApiError(403, "This request must originate from the application.");
+      }
+    } catch {
+      throw new ApiError(403, "This request must originate from the application.");
+    }
+  }
 }
 
 export async function readJson(req: Request, limit: number) {

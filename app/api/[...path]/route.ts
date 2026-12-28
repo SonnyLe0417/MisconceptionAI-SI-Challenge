@@ -32,7 +32,11 @@ const work = z.array(line).min(1).max(20);
 const json = (data: unknown, options?: ResponseInit) =>
   Response.json(data, {
     ...options,
-    headers: { "Cache-Control": "no-store", ...options?.headers },
+    headers: {
+      "Cache-Control": "no-store",
+      "X-Content-Type-Options": "nosniff",
+      ...options?.headers,
+    },
   });
 function input<S extends z.ZodType>(schema: S, value: unknown): z.output<S> {
   const parsed = schema.safeParse(value);

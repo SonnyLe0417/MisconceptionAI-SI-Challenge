@@ -39,6 +39,7 @@ export async function transcribeWorksheet(image: string, key: string) {
   try {
     const response = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
+      redirect: "error",
       signal: AbortSignal.timeout(45_000),
       headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
       body: JSON.stringify({

@@ -20,8 +20,13 @@ export async function authClient(request: Request) {
   const jar = await cookies();
   const url = new URL(request.url);
   const authority = request.headers.get("host") ?? url.host;
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
   const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(authority);
-  const secure = !loopback || url.protocol === "https:" ||
+  const secure = !loopback || url.protocol === "https:" || forwardedProto === "https" ||
     process.env.APP_ORIGIN?.startsWith("https:") === true || process.env.VERCEL === "1";
   return createServerClient(config.url, config.publishable, {
     cookieOptions: { name: "misconception_auth", httpOnly: true, sameSite: "lax", secure },
@@ -37,7 +42,7 @@ export function learningAdmin() {
   if (!config) throw new ApiError(503, "Classroom accounts are unavailable.");
   return createClient(config.url, config.secret, {
     auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
-    global: { fetch: (input, init) => fetch(input, { ...init, cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(10000) }) },
+    global: { fetch: (input, init) => fetch(input, { ...init, redirect: "error", cache: "no-store", signal: init?.signal ?? AbortSignal.timeout(10000) }) },
   });
 }
 

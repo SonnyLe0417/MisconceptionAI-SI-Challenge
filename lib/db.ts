@@ -22,8 +22,10 @@ function requireStorage() {
 }
 async function rpc(name: string, args: object) {
   const key = process.env.SUPABASE_SECRET_KEY!;
-  const res = await fetch(process.env.SUPABASE_URL + "/rest/v1/rpc/" + name, {
+  const baseUrl = (process.env.SUPABASE_URL || "").trim().replace(/\/+$/, "");
+  const res = await fetch(baseUrl + "/rest/v1/rpc/" + name, {
     method: "POST",
+    redirect: "error",
     headers: {
       apikey: key,
       "Content-Type": "application/json",

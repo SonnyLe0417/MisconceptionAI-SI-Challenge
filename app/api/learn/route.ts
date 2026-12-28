@@ -10,7 +10,10 @@ import { DemoProvider } from "../../../lib/provider";
 import { checkWorksheetProblem } from "../../../lib/worksheet-check";
 
 const json = (data: unknown, status = 200) =>
-  Response.json(data, { status, headers: { "Cache-Control": "no-store" } });
+  Response.json(data, {
+    status,
+    headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" },
+  });
 const id = z.uuid();
 const email = z.email().max(254).transform((s) => s.toLowerCase());
 const password = z.string().min(1).max(72);
@@ -73,7 +76,8 @@ const schemas = {
   "attachment-set": z.union([
     z.strictObject({ id, content: z.null() }),
     z.strictObject({
-      id, name: z.string().trim().min(1).max(160),
+      id,
+      name: z.string().trim().min(1).max(160).refine((s) => !/[\x00-\x1f\x7f/\\]/.test(s)),
       mime: z.enum(["application/pdf", "image/png", "image/jpeg"]),
       content: z.string().min(12).max(2666668).regex(/^[a-zA-Z0-9+/]+={0,2}$/),
     }),
@@ -169,7 +173,13 @@ export async function GET(request: Request) {
       const user = await confirmedUser(supabase);
       const { content } = z.object({ content: z.string() }).parse(await libraryItem(user.id, target.data, "cover"));
       return new Response(new Uint8Array(Buffer.from(content, "base64")), {
-        headers: { "Content-Type": "image/jpeg", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+        headers: {
+          "Content-Type": "image/jpeg",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
       });
     }
     if (photo) {
@@ -179,7 +189,13 @@ export async function GET(request: Request) {
       const result = await profileCommand(user.id, "photo", keys.data);
       if (!result.content) throw new ApiError(404, "The photo is unavailable.");
       return new Response(new Uint8Array(Buffer.from(result.content, "base64")), {
-        headers: { "Content-Type": "image/webp", "Cache-Control": "private, no-store", "X-Content-Type-Options": "nosniff" },
+        headers: {
+          "Content-Type": "image/webp",
+          "Cache-Control": "private, no-store",
+          "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
+        },
       });
     }
     if (attachment) {
@@ -192,6 +208,8 @@ export async function GET(request: Request) {
           "Content-Type": file.mime,
           "Content-Disposition": "attachment; filename*=UTF-8''" + encodeURIComponent(file.name.replace(/['()*]/g, "_")),
           "X-Content-Type-Options": "nosniff",
+          "Content-Security-Policy": "default-src 'none'; sandbox",
+          "Cross-Origin-Resource-Policy": "same-origin",
           "Cache-Control": "no-store",
         },
       });
@@ -326,6 +344,7 @@ export async function POST(request: Request) {
         const change = await readAction(payload, action);
         const { error } = await supabase.auth.updateUser({ password: change.nextPassword });
         if (error) throw new ApiError(400, "Could not change the password. Choose a different password and try again.");
+        await supabase.auth.signOut({ scope: "others" }).catch(() => {});
       } else {
         // A verified account may delete itself even before choosing a role.
         const { profile } = await learningCommand(user.id, "profile");
