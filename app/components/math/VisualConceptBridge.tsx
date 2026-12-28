@@ -215,15 +215,15 @@ function BalanceScaleSvg() {
           style={{ transition: "transform 300ms ease" }}
         >
           <line x1="68" y1="92" x2="292" y2="92" stroke="#1b3a2f" strokeWidth="5" strokeLinecap="round" />
-          <rect x="34" y="48" width="96" height="36" rx="8" fill="#eaf5ef" stroke="#1f5f46" strokeWidth="2.5" />
-          <text x="82" y="71" fontSize="14" fontWeight="700" fill="#13412f" textAnchor="middle">
-            Left − c
+          <rect x="24" y="48" width="112" height="36" rx="8" fill="#eaf5ef" stroke="#1f5f46" strokeWidth="2.5" />
+          <text x="80" y="71" fontSize="12.5" fontWeight="700" fill="#13412f" textAnchor="middle">
+            {l("Left − c", "Izq − c")}
           </text>
 
           <rect
-            x="230"
+            x="224"
             y="48"
-            width="96"
+            width="112"
             height="36"
             rx="8"
             fill={balanced ? "#eaf5ef" : "#fff3dc"}
@@ -231,14 +231,16 @@ function BalanceScaleSvg() {
             strokeWidth="2.5"
           />
           <text
-            x="278"
+            x="280"
             y="71"
-            fontSize="14"
+            fontSize="12.5"
             fontWeight="700"
             fill={balanced ? "#13412f" : "#9a4e00"}
             textAnchor="middle"
           >
-            {balanced ? "Right − c = ?" : "Right (no − c)"}
+            {balanced
+              ? l("Right − c = ?", "Der − c = ?")
+              : l("Right (no − c)", "Der (sin − c)")}
           </text>
         </g>
       </svg>

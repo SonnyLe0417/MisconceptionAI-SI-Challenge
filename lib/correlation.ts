@@ -187,9 +187,9 @@ export function extractMissingTokens(
 }
 
 const TOPIC_SKILL_RULES: [RegExp, number, string][] = [
-  [/distribut/i, 0, "MC-DISTRIBUTION"],
-  [/fraction/i, 1, "MC-FRACTIONS"],
-  [/negative|double[- ]?neg|integer|sign/i, 2, "MC-NEGATIVE-SIGNS"],
+  [/distribut|_dist(?:\b|_)/i, 0, "MC-DISTRIBUTION"],
+  [/fraction|frac_add/i, 1, "MC-FRACTIONS"],
+  [/negative|double[- ]?neg|integer|sign|_neg(?:\b|_)|_sign(?:\b|_)/i, 2, "MC-NEGATIVE-SIGNS"],
   [/order of op|pemdas|precedence/i, 3, "MC-ORDER-OF-OPS"],
   [/like term|combin/i, 5, "MC-LIKE-TERMS"],
   [/exponent|power|geometric|sequence|exponential/i, 6, "MC-EXPONENTS"],
@@ -202,7 +202,7 @@ const TOPIC_SKILL_RULES: [RegExp, number, string][] = [
   [/mean|average|stat/i, 13, "MC-STATISTICS"],
   [/ratio|proportion|rate/i, 14, "MC-RATIOS"],
   [/area|perimeter|triangle|geometry|rectangle|pythag/i, 15, "MC-GEOMETRY"],
-  [/equation|linear|solve|algebra|inverse|balance/i, 4, "MC-LINEAR-EQ"],
+  [/ineq_flip|equation|linear|solve|algebra|inverse|balance|alg_eq|alg_inv/i, 4, "MC-LINEAR-EQ"],
 ];
 
 export function inferSkillFromTopic(topicOrId: string): { skill: number; id: string } {

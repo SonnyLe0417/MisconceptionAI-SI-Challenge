@@ -6,6 +6,7 @@ import {
   sameOrigin,
 } from "../../../lib/access";
 import {
+  clearUserKeyCookieHeader,
   deleteUserApiKey,
   getStoredApiKeyMeta,
   resolveOwnerKey,
@@ -76,7 +77,10 @@ export async function DELETE(req: Request) {
       await deleteUserApiKey(ownerKey);
     }
     const publicScans = getPublicScanStatus(req);
-    return json({ configured: false, scope, provider: null, last4: null, publicScans });
+    return json(
+      { configured: false, scope, provider: null, last4: null, publicScans },
+      { headers: { "Set-Cookie": clearUserKeyCookieHeader(req) } },
+    );
   } catch (e) {
     if (e instanceof ApiError) {
       return json({ error: e.message }, { status: e.status });

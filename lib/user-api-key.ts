@@ -33,8 +33,6 @@ function encryptionKey(): Buffer {
     process.env.USER_API_KEY_SECRET?.trim() ||
     process.env.CLASSROOM_SESSION_SECRET?.trim() ||
     process.env.SUPABASE_SECRET_KEY?.trim() ||
-    process.env.GEMINI_API_KEY?.trim() ||
-    process.env.OPENAI_API_KEY?.trim() ||
     "misconception-ai-local-server-key";
   return createHash("sha256").update("user-api-key-v1\0").update(secret).digest();
 }
@@ -190,8 +188,19 @@ export async function deleteUserApiKey(ownerKey: string) {
   }
 }
 
+function isSecureCookie(req: Request): boolean {
+  const proto =
+    req.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase() ||
+    new URL(req.url).protocol.replace(":", "");
+  return proto === "https";
+}
+
 export function userKeyCookieHeader(guestId: string, req: Request): string {
-  const proto = req.headers.get("x-forwarded-proto") || new URL(req.url).protocol.replace(":", "");
-  const secure = proto === "https" ? "; Secure" : "";
+  const secure = isSecureCookie(req) ? "; Secure" : "";
   return `${USER_KEY_COOKIE}=${encodeURIComponent(guestId)}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${60 * 60 * 24 * 30}${secure}`;
+}
+
+export function clearUserKeyCookieHeader(req: Request): string {
+  const secure = isSecureCookie(req) ? "; Secure" : "";
+  return `${USER_KEY_COOKIE}=; Path=/; HttpOnly; SameSite=Strict; Max-Age=0${secure}`;
 }

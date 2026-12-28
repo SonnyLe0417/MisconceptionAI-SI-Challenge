@@ -29,17 +29,28 @@ export function ApiKeySettings() {
   useEffect(() => {
     let active = true;
     fetch("/api/user-key", { cache: "no-store" })
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data: KeyStatus | null) => {
-        if (!active || !data) return;
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to load key status");
+        return res.json();
+      })
+      .then((data: KeyStatus) => {
+        if (!active) return;
         setStatus(data);
         if (data.provider) setProvider(data.provider);
       })
-      .catch(() => {});
+      .catch(() => {
+        if (!active) return;
+        setError(
+          l(
+            "Could not load API key status right now. Refresh to try again.",
+            "No se pudo cargar el estado de la clave API. Recarga para intentarlo de nuevo.",
+          ),
+        );
+      });
     return () => {
       active = false;
     };
-  }, []);
+  }, [l]);
 
   async function save(e: React.FormEvent) {
     e.preventDefault();
@@ -99,8 +110,8 @@ export function ApiKeySettings() {
 
   return (
     <section className="card learning-panel" aria-label={l("AI API Key", "Clave API de IA")}>
-      <h2>
-        <KeyRound aria-hidden="true" style={{ width: 18, height: 18, verticalAlign: "-3px", marginRight: 6 }} />
+      <h2 style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+        <KeyRound aria-hidden="true" style={{ width: 18, height: 18, flexShrink: 0 }} />
         {l("Your AI API Key", "Tu clave API de IA")}
       </h2>
       <p>

@@ -35,27 +35,36 @@ function mergeLiveTelemetry(
   for (const r of base.rank) {
     counts.set(r.skill, { count: r.n, resolved: 0 });
   }
-  const baseTotal = base.total;
-  const baseResolvedCount = base.rate === null ? 0 : Math.round((base.rate / 100) * baseTotal);
+  const baseClassified = base.rank.reduce((s, r) => s + r.n, 0);
+  const baseResolvedCount = base.rate === null ? 0 : Math.round((base.rate / 100) * baseClassified);
+  let newMistakes = 0;
   let liveResolved = 0;
   for (const ev of events) {
+    if (ev.resolved) {
+      liveResolved++;
+      continue;
+    }
     const prev = counts.get(ev.skill) ?? { count: 0, resolved: 0 };
     counts.set(ev.skill, {
       count: prev.count + 1,
-      resolved: prev.resolved + (ev.resolved ? 1 : 0),
+      resolved: prev.resolved,
     });
-    if (ev.resolved) liveResolved++;
+    newMistakes++;
   }
-  const total = baseTotal + events.length;
+  const classifiedTotal = baseClassified + newMistakes;
+  const total = base.total + newMistakes;
   const rank = Array.from(counts.entries())
     .map(([skill, entry]) => ({
       skill,
       name: skills[skill]?.[0] ?? "Other",
       n: entry.count,
-      pct: total > 0 ? Math.round((entry.count / total) * 100) : 0,
+      pct: classifiedTotal > 0 ? Math.round((entry.count / classifiedTotal) * 100) : 0,
     }))
     .sort((a, b) => b.n - a.n);
-  const rate = total > 0 ? Math.round(((baseResolvedCount + liveResolved) / total) * 100) : null;
+  const rate =
+    classifiedTotal > 0
+      ? Math.min(100, Math.round(((baseResolvedCount + liveResolved) / classifiedTotal) * 100))
+      : null;
   return { ...base, total, rank, rate };
 }
 

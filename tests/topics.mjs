@@ -20,7 +20,7 @@ try {
   await click("3",p.locator(".spot-choices"));
   assert.equal(await p.locator(".landing-hint").getAttribute("data-found"),"true");
   await click("Reset example");
-  await p.getByRole("link",{name:"Try the worksheet checker"}).click();
+  await p.getByRole("link",{name:"Try Student Workspace"}).click();
   await p.waitForLoadState("networkidle");
   await click("Browse all 17 topics");
   const dialog=p.getByRole("dialog",{name:"Practice by topic"});

@@ -10,6 +10,7 @@ import { useLanguage } from "../locale";
 import { MathLine } from "../MathRenderer";
 import { VisualConceptBridge } from "../components/math/VisualConceptBridge";
 import { emitLiveTelemetry } from "../../lib/live-telemetry";
+import "../worksheet.css";
 
 export default function AdaptivePractice({
   misconceptionId,
@@ -25,6 +26,7 @@ export default function AdaptivePractice({
   );
   const [stepIndex, setStepIndex] = useState(0);
   const [mastery, setMastery] = useState(0.55);
+  const [problemMastery, setProblemMastery] = useState(0.55);
   const [answer, setAnswer] = useState("");
   const [hintLevel, setHintLevel] = useState(0);
   const [feedback, setFeedback] = useState<"correct" | "retry" | null>(null);
@@ -33,8 +35,8 @@ export default function AdaptivePractice({
 
   const skillMeta = skills[skill] ?? skills[4];
   const [latex, expected] = useMemo(
-    () => problem(skill, mastery, seed + stepIndex * 7),
-    [skill, mastery, seed, stepIndex],
+    () => problem(skill, problemMastery, seed + stepIndex * 7),
+    [skill, problemMastery, seed, stepIndex],
   );
 
   function parseStudentNumber(raw: string): number | null {
@@ -78,6 +80,7 @@ export default function AdaptivePractice({
       return;
     }
     setStepIndex(stepIndex + 1);
+    setProblemMastery(mastery);
     setAnswer("");
     setHintLevel(0);
     setFeedback(null);
@@ -87,13 +90,10 @@ export default function AdaptivePractice({
   const pct = Math.round(mastery * 100);
   const levelLabel = tier(mastery);
   const levelEsMap: Record<string, string> = {
-    Starting: "Inicial",
-    Foundation: "Base",
-    Building: "En progreso",
-    Developing: "En desarrollo",
-    Proficient: "Competente",
-    Strong: "Sólido",
-    Mastered: "Dominado",
+    scaffolded: "con apoyo",
+    standard: "estándar",
+    challenge: "desafío",
+    mastered: "dominado",
   };
   const localizedLevel = levelEsMap[levelLabel] ?? levelLabel;
 
