@@ -201,8 +201,13 @@ export default function Workspace() {
   const notesCopyTimer = useRef<number | null>(null);
   const busy = preparing || checking;
   const hasAnyStepText = work.some((line) => line.trim().length > 0);
+  const isUneditedSample = Boolean(
+    prepared &&
+      work.length === prepared.length &&
+      work.every((line, i) => line === prepared[i]),
+  );
   const willUseUniversal = Boolean(
-    canTutor && !judge && !prepared && hasAnyStepText && looksOutsideExactMath(work),
+    canTutor && !judge && !isUneditedSample && hasAnyStepText && looksOutsideExactMath(work),
   );
   const worksheet = useMemo<Problem>(() => ({
     label: "", kind: "single", lines: work.map(math => ({ math, unreadable: false })),
@@ -445,7 +450,7 @@ export default function Workspace() {
   function checkSteps() {
     if (busy || !work.length || work.some(line => !line.trim())) return;
     if (image) setConfirmed(true);
-    if (canTutor && !judge && !prepared && looksOutsideExactMath(work)) {
+    if (canTutor && !judge && !isUneditedSample && looksOutsideExactMath(work)) {
       runUniversalTutor(work);
       return;
     }
@@ -457,7 +462,7 @@ export default function Workspace() {
         show(r);
       },
       (status) => {
-        if (status === 422 && canTutor && !judge && !prepared) {
+        if (status === 422 && canTutor && !judge && !isUneditedSample) {
           runUniversalTutor(work);
           return true;
         }
@@ -1145,11 +1150,21 @@ export default function Workspace() {
                           }}
                           maxLength={1200}
                           placeholder={l("Step or problem ", "Paso o problema ") + (i + 1)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            const wasTextarea = s.length > 100 || /[\r\n]/.test(s);
+                            const nextTextarea = nextVal.length > 100 || /[\r\n]/.test(nextVal);
+                            if (wasTextarea !== nextTextarea) {
+                              pendingCursorRef.current = {
+                                kind: "step",
+                                index: i,
+                                pos: e.target.selectionStart ?? nextVal.length,
+                              };
+                            }
                             editSteps(
-                              work.map((l, j) => (i === j ? e.target.value : l)),
-                            )
-                          }
+                              work.map((l, j) => (i === j ? nextVal : l)),
+                            );
+                          }}
                         />
                       ) : (
                         <input
@@ -1190,11 +1205,21 @@ export default function Workspace() {
                           }}
                           maxLength={1200}
                           placeholder={l("Step ", "Paso ") + (i + 1)}
-                          onChange={(e) =>
+                          onChange={(e) => {
+                            const nextVal = e.target.value;
+                            const wasTextarea = s.length > 100 || /[\r\n]/.test(s);
+                            const nextTextarea = nextVal.length > 100 || /[\r\n]/.test(nextVal);
+                            if (wasTextarea !== nextTextarea) {
+                              pendingCursorRef.current = {
+                                kind: "step",
+                                index: i,
+                                pos: e.target.selectionStart ?? nextVal.length,
+                              };
+                            }
                             editSteps(
-                              work.map((l, j) => (i === j ? e.target.value : l)),
-                            )
-                          }
+                              work.map((l, j) => (i === j ? nextVal : l)),
+                            );
+                          }}
                         />
                       )
                     )}

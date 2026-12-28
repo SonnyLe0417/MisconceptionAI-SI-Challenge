@@ -1,9 +1,28 @@
 import { namedOperation, proportion } from "./notation";
+import { stepReader } from "./steps";
+
+function looksIncompleteExpression(s: string): boolean {
+  let parenDepth = 0;
+  let braceDepth = 0;
+  let pipeCount = 0;
+  for (const ch of s) {
+    if (ch === "(") parenDepth++;
+    else if (ch === ")") parenDepth--;
+    else if (ch === "{") braceDepth++;
+    else if (ch === "}") braceDepth--;
+    else if (ch === "|") pipeCount++;
+    if (parenDepth < 0 || braceDepth < 0) return false;
+  }
+  if (parenDepth !== 0 || braceDepth !== 0 || pipeCount % 2 !== 0) return true;
+  return /[+\-−*×/÷^=(,√]$/.test(s);
+}
 
 export function looksOutsideExactMath(lines: string[]): boolean {
+  const nonEmpty: string[] = [];
   for (const raw of lines) {
     const s = raw.trim();
     if (!s) continue;
+    nonEmpty.push(s);
     if (namedOperation(s) || proportion(s)) continue;
     if (s.length > 200 || /[\r\n]/.test(s)) return true;
     if (/[<>≤≥≠≈∞∫∑∏∂±∠°$?']|->|=>/.test(s)) return true;
@@ -22,6 +41,14 @@ export function looksOutsideExactMath(lines: string[]): boolean {
       !/^(?:of|de|pi)$/i.test(words[0]) &&
       !/[=+\-*/^×÷−()]/.test(s)
     ) {
+      return true;
+    }
+  }
+  if (nonEmpty.length > 0 && !nonEmpty.some(looksIncompleteExpression)) {
+    try {
+      const read = stepReader();
+      for (const line of nonEmpty) read(line);
+    } catch {
       return true;
     }
   }

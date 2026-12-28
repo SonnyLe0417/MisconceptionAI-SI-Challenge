@@ -392,9 +392,9 @@ export function useApi() {
           typeof r.error === "string"
             ? r.error
             : "Please try again.";
-        if (onError?.(res.status, message)) {
+        if (onError) {
           if (activeSubmission.current === version) activeSubmission.current = null;
-          return;
+          if (onError(res.status, message)) return;
         }
         if (res.status >= 500 || res.status === 408 || res.status === 429)
           retry.current = () => run(path, data, done, onError);

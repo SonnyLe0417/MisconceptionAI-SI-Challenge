@@ -25,6 +25,7 @@ import {
 } from "../lib/provider";
 import { universalAnalysis } from "../lib/responses";
 import { tokenizeRichText } from "../lib/rich-text";
+import { topics } from "../lib/topics";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -293,6 +294,12 @@ test("looksOutsideExactMath routes word problems and advanced math while keeping
     true,
   );
   assert.equal(looksOutsideExactMath(["2x + 3 < 9"]), true);
+  assert.equal(looksOutsideExactMath(["x^2 + 5x + 6 = 0", "(x+2)(x+4) = 0"]), true);
+  assert.equal(looksOutsideExactMath(["2x + 3y = 10", "x - y = 2"]), true);
+  assert.equal(looksOutsideExactMath(["2(x + 3"]), false);
+  for (const topic of topics) {
+    assert.equal(looksOutsideExactMath(topic.lines), false, topic.title[0]);
+  }
 });
 
 test("reservePublicTutor enforces per-IP limits and isolates clients", () => {
