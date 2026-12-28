@@ -4,7 +4,7 @@ import { previewMath } from "../lib/expression";
 import { useLanguage } from "./locale";
 import { tourEvent } from "../lib/tourEvent";
 import { Tour, Explain, type Extracted } from "./Tour";
-import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
+import { Activity, useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import {
   Upload,
   Camera,
@@ -1218,7 +1218,7 @@ export default function Workspace() {
               </button>
             </div>
 
-            {solveWithBoard ? (
+            <Activity mode={solveWithBoard ? "visible" : "hidden"}>
               <Whiteboard
                 scan={(source) => void load(source, false, true)}
                 initialProblem={{
@@ -1227,7 +1227,8 @@ export default function Workspace() {
                   topic: scanMeta?.topic,
                 }}
               />
-            ) : (
+            </Activity>
+            {!solveWithBoard && (
               <>
                 <p className="mb-3">
                   {l(
@@ -1400,13 +1401,14 @@ export default function Workspace() {
                   <Type aria-hidden="true" /> {l("Type steps", "Escribir")}
                 </button>
               </div>
-              {drawing ? (
+              <Activity mode={drawing ? "visible" : "hidden"}>
                 <Whiteboard
                   scan={source => load(source, false, true)}
                   initialProblem={boardProblem}
                   onClearInitialProblem={() => setBoardProblem(null)}
                 />
-              ) : (
+              </Activity>
+              {!drawing && (
                 <div
                   className="upload-area"
                   onClick={(e) => {

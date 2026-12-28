@@ -54,6 +54,10 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
     const timer = setTimeout(() => setSeconds(seconds - 1), 1000);
     return () => clearTimeout(timer);
   }, [seconds]);
+  function switchMode(next: typeof mode) {
+    notice("");
+    setMode(next);
+  }
   function codeNotice(emailMessage: string) {
     notice(session.localEmailInbox ? l("Code requested.", "Código solicitado.") : emailMessage);
   }
@@ -112,7 +116,7 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
             type="button"
             disabled={busy}
             aria-pressed={mode === "signin"}
-            onClick={() => setMode("signin")}
+            onClick={() => switchMode("signin")}
           >
             {l("Sign in", "Iniciar sesión")}
           </button>
@@ -120,7 +124,7 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
             type="button"
             disabled={busy}
             aria-pressed={mode === "signup"}
-            onClick={() => setMode("signup")}
+            onClick={() => switchMode("signup")}
           >
             {l("Create account", "Crear cuenta")}
           </button>
@@ -138,8 +142,10 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
             disabled={busy}
             onClick={() =>
               void run(async () => {
+                const destination = new URLSearchParams(window.location.search).get("next");
                 const res = await classroomRequest<{ url: string }>("oauth-google", {
-                  next: "/classroom",
+                  next: destination === "/library" || destination === "/profile"
+                    ? "/classroom?next=" + destination : "/classroom",
                 });
                 if (res.url) window.location.assign(res.url);
               })
@@ -216,16 +222,16 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
       </form>
       <div className="auth-footer-links">
         {mode !== "signin" && (
-          <button type="button" disabled={busy} onClick={() => setMode("signin")}>
+          <button type="button" disabled={busy} onClick={() => switchMode("signin")}>
             {l("Back to sign in", "Volver al inicio de sesión")}
           </button>
         )}
         {mode === "signin" && (
           <>
-            <button type="button" onClick={() => setMode("recover")} disabled={busy}>
+            <button type="button" onClick={() => switchMode("recover")} disabled={busy}>
               {l("Forgot password", "Olvidé mi contraseña")}
             </button>
-            <button type="button" onClick={() => setMode("verify")} disabled={busy}>
+            <button type="button" onClick={() => switchMode("verify")} disabled={busy}>
               {l("Enter verification code", "Ingresar código de verificación")}
             </button>
           </>

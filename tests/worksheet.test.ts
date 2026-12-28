@@ -60,6 +60,24 @@ test("evidence preserves the original transition and labels only a matching erro
   assert.equal(valueChange.status === "mistake" && valueChange.evidence.reason, "value-changed");
 });
 
+test("accepts exact signed and fractional solutions without rewarding restatements", () => {
+  for (let k = 2; k <= 6; k++) {
+    for (let n = 1; n <= 50; n++) {
+      const item = problem([k + "x=" + n, "x=" + (n + 1)]);
+      assert.ok(checkWorksheetCorrection(item, "x=" + n + "/" + k).valid);
+    }
+  }
+  for (let n = 1; n <= 100; n++) {
+    const item = problem(["x+" + (n + 10) + "=10", "x=" + n]);
+    assert.ok(checkWorksheetCorrection(item, "x=-" + n).valid);
+  }
+  const item = problem(["2x=-3", "x=2"]);
+  assert.ok(checkWorksheetCorrection(item, "-3/2=x").valid);
+  for (const fix of ["x=3/2", "x=1/0", "-3=2x", "2x=-3", "x=2"]) {
+    assert.equal(checkWorksheetCorrection(item, fix).valid, false, fix);
+  }
+});
+
 test("checks corrections against the original prefix and accepts alternative valid methods", () => {
   assert.equal(checkWorksheetProblem(problem(["3(x+2)=24", "x+2=8", "x=6"])).status, "correct");
   const work = problem(["3(x+2)=24", "3x+2=24", "x=22/3"]);

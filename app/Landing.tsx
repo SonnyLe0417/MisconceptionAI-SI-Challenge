@@ -169,6 +169,18 @@ function QuickCheck() {
               type="button"
               role="tab"
               aria-selected={exampleIndex === i}
+              tabIndex={exampleIndex === i ? 0 : -1}
+              onKeyDown={(event) => {
+                const count = QUICK_EXAMPLES.length;
+                const next = event.key === "Home" ? 0 : event.key === "End" ? count - 1 :
+                  event.key === "ArrowRight" ? (i + 1) % count :
+                  event.key === "ArrowLeft" ? (i + count - 1) % count : null;
+                if (next === null) return;
+                event.preventDefault();
+                const tab = event.currentTarget.parentElement?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next];
+                tab?.focus();
+                tab?.click();
+              }}
               onClick={() => {
                 setExampleIndex(i);
                 select("");

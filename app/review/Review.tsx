@@ -84,8 +84,11 @@ export default function Review({
         {cases.map((r, n) => (
           <details className="card my-3" key={r.caseId}>
             <summary>
-              #{r.caseId} · {location(answers[n].step)} ·{" "}
-              {category(answers[n].skill)}
+              #{r.caseId} · {answers[n].step === r.index && answers[n].skill === r.expected
+                ? l("Correct", "Correcto") : l("Incorrect", "Incorrecto")} ·{" "}
+              {l("Your choice", "Tu elección")} · {location(answers[n].step)}
+              {answers[n].step >= 0 && <> · {category(answers[n].skill)}</>}
+              {" · "}{l("Expected", "Se esperaba")} · {location(r.index)}
             </summary>
             <p>
               {l("Reference", "Referencia")} · {location(r.index)} ·{" "}

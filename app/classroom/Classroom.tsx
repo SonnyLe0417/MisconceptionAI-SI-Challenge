@@ -151,6 +151,11 @@ export default function Classroom() {
 
   async function refresh() {
     const account = await refreshAccount();
+    const next = new URLSearchParams(window.location.search).get("next");
+    if (account.profile && !account.profile.deleting && (next === "/library" || next === "/profile")) {
+      window.location.replace(next);
+      return;
+    }
     if (account.profile && !account.profile.deleting) setHome(await classroomRequest<HomeData>("list"));
     else { setHome(undefined); setView({ mode: "home" }); }
   }

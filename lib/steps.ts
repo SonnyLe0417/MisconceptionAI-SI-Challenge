@@ -119,6 +119,19 @@ function balancedProgress(before: Expr[], after: Expr[]): boolean {
   );
 }
 
+// A minus sign or fraction bar can be part of a final answer.
+function solvedEquation(sides: Expr[]) {
+  const signedNumber = (value: Expr) =>
+    value.kind === "number" || (value.kind === "neg" && value.arg.kind === "number");
+  return sides.some((side, i) => {
+    if (side.kind !== "variable") return false;
+    const other = sides[1 - i];
+    const value = other.kind === "neg" ? other.arg : other;
+    return signedNumber(other) || (value.kind === "binary" && value.op === "/" &&
+      signedNumber(value.left) && signedNumber(value.right));
+  });
+}
+
 export function verifyCorrection(work: string[], fix: string): boolean {
   try {
     if (!work.length) return false;
@@ -160,7 +173,8 @@ export function verifyCorrection(work: string[], fix: string): boolean {
       return (
         JSON.stringify([...previous].sort()) !==
           JSON.stringify([...repaired].sort()) &&
-        (workLeft(fixedTrees) < workLeft(previousTrees) ||
+        ((solvedEquation(fixedTrees) && !solvedEquation(previousTrees)) ||
+          workLeft(fixedTrees) < workLeft(previousTrees) ||
           balancedProgress(previousTrees, fixedTrees))
       );
     }

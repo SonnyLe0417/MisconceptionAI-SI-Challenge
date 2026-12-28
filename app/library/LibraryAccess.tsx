@@ -18,6 +18,6 @@ export function LibraryAccess({ children }: { children: (studentId: string) => R
     </> : !session ? <p role="status">{l("Loading your account…", "Cargando tu cuenta…")}</p>
       : session.signedIn && !session.profile ? <a href="/classroom">{l("Finish account setup to use Library", "Termina de configurar tu cuenta para usar Biblioteca")}</a>
       : session.signedIn ? <p>{l("Library is available to active student accounts.", "Biblioteca está disponible para cuentas de estudiante activas.")}</p>
-      : <a href="/">{l("Sign in as a student to use Library", "Inicia sesión como estudiante para usar Biblioteca")}</a>}
+      : <a href="/classroom?next=/library">{l("Sign in as a student to use Library", "Inicia sesión como estudiante para usar Biblioteca")}</a>}
   </section>;
 }

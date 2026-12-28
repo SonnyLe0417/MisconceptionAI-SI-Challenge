@@ -121,7 +121,7 @@ export default function ProfilePage() {
         <button onClick={() => void refreshAccount().catch(() => {})}>{l("Retry", "Reintentar")}</button>
       </> : profile?.deleting ? <a href="/settings">{l("Finish managing your account in Settings", "Termina de gestionar tu cuenta en Configuración")}</a>
         : session?.signedIn ? <a href="/classroom">{l("Finish account setup in Classroom", "Termina la configuración de tu cuenta en Clase")}</a>
-        : <a href="/">{l("Sign in to edit your profile", "Inicia sesión para editar tu perfil")}</a>}
+        : <a href="/classroom?next=/profile">{l("Sign in to edit your profile", "Inicia sesión para editar tu perfil")}</a>}
     </section>}
   </div>;
 }
