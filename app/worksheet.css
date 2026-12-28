@@ -798,6 +798,159 @@
   color: black;
   border-color: black;
 }
+.lesson-steps {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  padding: 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+}
+.lesson-steps--compact {
+  gap: 10px;
+  padding: 12px;
+}
+.lesson-steps-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  min-width: 0;
+}
+.lesson-steps-head h3,
+.lesson-steps-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.lesson-steps-title {
+  font-size: 13px;
+}
+.lesson-steps-head h3 svg,
+.lesson-steps-title svg {
+  width: 16px;
+  height: 16px;
+  color: var(--blue);
+  flex-shrink: 0;
+}
+.lesson-steps-progress {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  white-space: nowrap;
+}
+.lesson-steps-list {
+  display: grid;
+  gap: 10px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  min-width: 0;
+}
+.lesson-step {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: white;
+  overflow-wrap: anywhere;
+}
+.lesson-steps--compact .lesson-step {
+  padding: 10px 12px;
+  gap: 6px;
+}
+.lesson-step-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.lesson-step-head strong {
+  min-width: 0;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.lesson-step-num {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--blue);
+  color: white;
+  font-size: 13px;
+  font-weight: 700;
+}
+.lesson-step > p {
+  margin: 0;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.lesson-step-why {
+  padding: 8px 12px;
+  border-radius: 8px;
+  border-inline-start: 3px solid var(--blue);
+  background: var(--raised);
+  min-width: 0;
+}
+.lesson-step-why small {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--blue);
+}
+.lesson-step-why p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.lesson-step-ask {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-align: start;
+}
+.lesson-step-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.lesson-step-controls button {
+  max-width: 100%;
+  white-space: normal;
+}
+.contrast .lesson-steps,
+.contrast .lesson-step,
+.contrast .lesson-step-why,
+.contrast .lesson-steps-progress {
+  background: white;
+  color: black;
+  border-color: black;
+}
+.contrast .lesson-step-num {
+  background: black;
+  color: white;
+}
+.contrast .lesson-step-why small {
+  color: black;
+}
 .contrast .board-lesson-chip[aria-pressed="true"] {
   background: #00166f;
   color: white;

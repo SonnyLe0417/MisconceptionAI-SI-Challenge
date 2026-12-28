@@ -115,6 +115,7 @@ export function Whiteboard({
   const [coachPending, setCoachPending] = useState<string>();
   const [coachQuestion, setCoachQuestion] = useState("");
   const [coachHintLevel, setCoachHintLevel] = useState(0);
+  const [coachStepCount, setCoachStepCount] = useState(1);
 
   const canvas = useRef<HTMLCanvasElement>(null);
   const inkCanvas = useRef<HTMLCanvasElement | null>(null);
@@ -212,6 +213,7 @@ export function Whiteboard({
     setCoachPending(undefined);
     setCoachQuestion("");
     setCoachHintLevel(0);
+    setCoachStepCount(1);
   }, []);
 
   useEffect(() => {
@@ -478,6 +480,7 @@ export function Whiteboard({
         setCoachHistory([]);
         setCoachPending(undefined);
         setCoachHintLevel(0);
+        setCoachStepCount(1);
       },
     );
   }
@@ -532,6 +535,9 @@ export function Whiteboard({
     : uploadedPhoto && !count
       ? l("Help me start", "Ayúdame a empezar")
       : l("Coach me", "Guíame");
+
+  const coachLessonSteps = coachAnalysis?.lessonSteps ?? [];
+  const visibleCoachSteps = Math.min(coachStepCount, coachLessonSteps.length);
 
   return (
     <div className="board">
@@ -794,6 +800,57 @@ export function Whiteboard({
               <p className="board-coach-q">
                 <RichText text={coachAnalysis.guidingQuestion} />
               </p>
+              {coachLessonSteps.length > 0 && (
+                <section
+                  className="lesson-steps lesson-steps--compact"
+                  aria-label={l("Step-by-step guide", "Guía paso a paso")}
+                >
+                  <div className="lesson-steps-head">
+                    <small className="lesson-steps-title">
+                      <Sparkles aria-hidden="true" />
+                      {l("Step-by-step guide", "Guía paso a paso")}
+                    </small>
+                    <span className="lesson-steps-progress" aria-live="polite">
+                      {l("Step", "Paso")} {visibleCoachSteps} {l("of", "de")}{" "}
+                      {coachLessonSteps.length}
+                    </span>
+                  </div>
+                  <ol className="lesson-steps-list">
+                    {coachLessonSteps.slice(0, visibleCoachSteps).map((step, i) => (
+                      <li key={`${step.title}-${i}`} className="lesson-step">
+                        <div className="lesson-step-head">
+                          <span className="lesson-step-num" aria-hidden="true">
+                            {i + 1}
+                          </span>
+                          <strong>{step.title}</strong>
+                        </div>
+                        <p>
+                          <RichText text={step.instruction} />
+                        </p>
+                        <div className="lesson-step-why">
+                          <small>{l("Why this works", "Por qué funciona")}</small>
+                          <p>
+                            <RichText text={step.why} />
+                          </p>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
+                  {visibleCoachSteps < coachLessonSteps.length && (
+                    <div className="lesson-step-controls">
+                      <button
+                        type="button"
+                        className="universal-hint-toggle"
+                        onClick={() =>
+                          setCoachStepCount((c) => Math.min(c + 1, coachLessonSteps.length))
+                        }
+                      >
+                        {l("Next step", "Siguiente paso")}
+                      </button>
+                    </div>
+                  )}
+                </section>
+              )}
               {coachAnalysis.hints.slice(0, coachHintLevel).map((h, i) => (
                 <p key={i} className="hint-line">
                   <RichText text={h} />

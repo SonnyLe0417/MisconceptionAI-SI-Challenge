@@ -357,6 +357,48 @@ test("universalAnalysis validates structured AI tutor responses", () => {
   assert.equal(universalAnalysis.safeParse({ topic: "Missing fields" }).success, false);
 });
 
+test("universalAnalysis accepts valid lessonSteps and stays valid when omitted", () => {
+  const base = {
+    topic: "Linear Equations",
+    summary: "Walk through isolating x step by step.",
+    status: "needs-work" as const,
+    firstIssueLine: -1,
+    findings: [],
+    guidingQuestion: "What should you do to the parentheses first?",
+    hints: ["Distribute first.", "Combine like terms.", "Isolate x."],
+    nextStepPrompt: "Try step 1 on your paper.",
+  };
+  assert.equal(universalAnalysis.safeParse(base).success, true);
+
+  const withSteps = universalAnalysis.safeParse({
+    ...base,
+    lessonSteps: [
+      {
+        title: "Distribute",
+        instruction: "Multiply `2` by both `x` and `3` in `2(x + 3) = 14`.",
+        why: "Distribution applies the factor to every term inside the parentheses.",
+        checkQuestion: "What do you get after distributing `2`?",
+      },
+      {
+        title: "Subtract 6",
+        instruction: "Subtract `6` from both sides.",
+        why: "Keeping both sides balanced isolates the `2x` term.",
+      },
+    ],
+  });
+  assert.equal(withSteps.success, true);
+
+  const tooMany = universalAnalysis.safeParse({
+    ...base,
+    lessonSteps: Array.from({ length: 7 }, (_, i) => ({
+      title: `Step ${i + 1}`,
+      instruction: "Do the step.",
+      why: "Because it keeps the equation balanced.",
+    })),
+  });
+  assert.equal(tooMany.success, false);
+});
+
 test("extractJsonContent unwraps code fences and text arrays and rejects empty content", () => {
   assert.deepEqual(
     extractJsonContent("```json\n{\"lines\":[{\"latex\":\"1+1\"}]}\n```"),

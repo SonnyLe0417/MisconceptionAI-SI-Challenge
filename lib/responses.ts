@@ -22,6 +22,17 @@ export const universalAnalysis = z.object({
   hints: z.array(z.string().min(1).max(500)).min(1).max(3),
   nextStepPrompt: z.string().min(1).max(500),
   relatedPractice: z.string().min(1).max(500).optional(),
+  lessonSteps: z
+    .array(
+      z.object({
+        title: z.string().trim().min(1).max(80),
+        instruction: z.string().trim().min(1).max(400),
+        why: z.string().trim().min(1).max(400),
+        checkQuestion: z.string().trim().min(1).max(240).optional(),
+      }),
+    )
+    .max(6)
+    .optional(),
 });
 export const universalFollowUp = z.object({
   status: z.enum(["correct", "partial", "mistake", "explained"]),

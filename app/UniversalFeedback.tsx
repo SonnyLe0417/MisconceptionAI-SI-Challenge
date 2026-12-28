@@ -85,10 +85,15 @@ export function UniversalFeedback({
 }) {
   const { l } = useLanguage();
   const [hintLevel, setHintLevel] = useState(0);
+  const [lessonStepCount, setLessonStepCount] = useState(1);
   const [question, setQuestion] = useState("");
   const [openHints, setOpenHints] = useState<Set<number>>(() => new Set());
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => {
+    setLessonStepCount(1);
+  }, [analysis]);
 
   useEffect(() => () => {
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -186,6 +191,9 @@ export function UniversalFeedback({
     onAsk(trimmed, () => {});
   }
 
+  const lessonSteps = analysis.lessonSteps ?? [];
+  const visibleLessonSteps = Math.min(lessonStepCount, lessonSteps.length);
+
   return (
     <section
       className="card mt-5 universal-card"
@@ -258,6 +266,83 @@ export function UniversalFeedback({
             );
           })}
         </div>
+      )}
+
+      {lessonSteps.length > 0 && (
+        <section
+          className="lesson-steps"
+          aria-labelledby="lesson-steps-heading"
+        >
+          <div className="lesson-steps-head">
+            <h3 id="lesson-steps-heading">
+              <Sparkles aria-hidden="true" />
+              {l("Step-by-step walkthrough", "Recorrido paso a paso")}
+            </h3>
+            <span className="lesson-steps-progress" aria-live="polite">
+              {l("Step", "Paso")} {visibleLessonSteps} {l("of", "de")}{" "}
+              {lessonSteps.length}
+            </span>
+          </div>
+          <ol className="lesson-steps-list">
+            {lessonSteps.slice(0, visibleLessonSteps).map((step, i) => (
+              <li key={`${step.title}-${i}`} className="lesson-step">
+                <div className="lesson-step-head">
+                  <span className="lesson-step-num" aria-hidden="true">
+                    {i + 1}
+                  </span>
+                  <strong>{step.title}</strong>
+                </div>
+                <p>
+                  <RichText text={step.instruction} />
+                </p>
+                <div className="lesson-step-why">
+                  <small>{l("Why this works", "Por qué funciona")}</small>
+                  <p>
+                    <RichText text={step.why} />
+                  </p>
+                </div>
+                {step.checkQuestion && (
+                  <button
+                    type="button"
+                    className="universal-hint-toggle lesson-step-ask"
+                    disabled={busy}
+                    onClick={() =>
+                      onAsk(
+                        l(
+                          `On step ${i + 1} (${step.title}): ${step.checkQuestion} Can you help me think through this?`,
+                          `En el paso ${i + 1} (${step.title}): ${step.checkQuestion} ¿Puedes ayudarme a pensarlo?`,
+                        ),
+                        () => {},
+                      )
+                    }
+                  >
+                    <MessageSquare aria-hidden="true" />
+                    {l("Ask coach about this step", "Preguntar al tutor sobre este paso")}
+                  </button>
+                )}
+              </li>
+            ))}
+          </ol>
+          {visibleLessonSteps < lessonSteps.length && (
+            <div className="lesson-step-controls">
+              <button
+                type="button"
+                className="primary"
+                onClick={() =>
+                  setLessonStepCount((c) => Math.min(c + 1, lessonSteps.length))
+                }
+              >
+                {l("Reveal next step", "Mostrar siguiente paso")}
+              </button>
+              <button
+                type="button"
+                onClick={() => setLessonStepCount(lessonSteps.length)}
+              >
+                {l("Show all steps", "Mostrar todos los pasos")}
+              </button>
+            </div>
+          )}
+        </section>
       )}
 
       <div className="universal-coach">
