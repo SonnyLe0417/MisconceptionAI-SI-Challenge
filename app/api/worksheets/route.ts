@@ -7,7 +7,8 @@ import { checkWorksheetCorrection, checkWorksheetProblem, worksheetPrefix } from
 import { initialWorksheetMastery, verifyWorksheetAnswer, worksheetExercise } from "../../../lib/worksheet-practice";
 import { previewMath } from "../../../lib/expression";
 import { update } from "../../../lib/bkt";
-import { prepareScan, transcribeWorksheet } from "../../../lib/worksheet-vision";
+import { aiApiKey } from "../../../lib/provider";
+import { prepareScan, transcribeWorksheet, transcribeWorksheetWithProvider } from "../../../lib/worksheet-vision";
 
 const payloadLimit = 5_400_000;
 const work = z.uuid().optional();
@@ -67,7 +68,7 @@ function failure(error: unknown, allowance?: ScanBudget) {
 export async function GET(request: Request) {
   try {
     const id = await actor(request);
-    const available = !!process.env.OPENAI_API_KEY;
+    const available = Boolean(process.env.OPENAI_API_KEY || aiApiKey());
     return json({ available, budget: available ? await budget(id, false) : null });
   } catch (error) {
     return failure(error);
@@ -118,11 +119,16 @@ export async function POST(request: Request) {
       return json({ status, mastery: mastery(updated.outcomes) });
     }
     const key = process.env.OPENAI_API_KEY;
-    if (!key) throw new ApiError(503, "Automatic transcription is unavailable. You can enter the steps manually.");
+    if (!key && !aiApiKey()) throw new ApiError(503, "Automatic transcription is unavailable. You can enter the steps manually.");
     const photo = await prepareScan(body.image);
     allowance = await budget(id, true);
     if (!allowance.accepted) throw new ApiError(429, "You have used all 10 scans for today.");
-    return json({ problems: await transcribeWorksheet(photo, key), budget: allowance });
+    return json({
+      problems: key
+        ? await transcribeWorksheet(photo, key)
+        : await transcribeWorksheetWithProvider(photo),
+      budget: allowance,
+    });
   } catch (error) {
     return failure(error, allowance);
   }

@@ -23,12 +23,24 @@ import {
   publicMember,
   readJson,
   requireMember,
+  reservePublicScan,
+  reservePublicTutor,
   sameOrigin,
   sessionCookie,
   workProof,
 } from "../../../lib/access";
 const line = z.string().trim().min(1).max(200);
 const work = z.array(line).min(1).max(20);
+const tutorLine = z.string().trim().min(1).max(1200);
+const tutorWork = z.array(tutorLine).min(1).max(20);
+const tutorHistory = z
+  .array(
+    z.strictObject({
+      role: z.enum(["student", "tutor"]),
+      text: z.string().trim().min(1).max(1500),
+    }),
+  )
+  .max(10);
 const json = (data: unknown, options?: ResponseInit) =>
   Response.json(data, {
     ...options,
@@ -47,9 +59,12 @@ export async function GET(req: Request) {
   if (new URL(req.url).pathname !== "/api/classroom/session")
     return json({}, { status: 404 });
   try {
+    const keyAvailable = Boolean(aiApiKey());
     return json({
       member: learningConfigured() ? null : publicMember(memberFor(req)),
-      connected: Boolean(aiApiKey()) && durableClassrooms,
+      connected: keyAvailable && durableClassrooms,
+      canScan: keyAvailable,
+      canTutor: keyAvailable,
       accounts: learningConfigured(),
     });
   } catch {
@@ -124,8 +139,71 @@ export async function POST(req: Request) {
           }),
           body,
         );
-        if (member && connected) await reserveAi(member, 1);
-        return json({ lines: await engine.scan(image) });
+        if (judge) return json({ lines: [] });
+        if (member && connected) {
+          await reserveAi(member, 1);
+          return json(await provider.scanWithMeta(image));
+        }
+        if (publicMode && aiApiKey()) {
+          reservePublicScan(req);
+          return json(await provider.scanWithMeta(image));
+        }
+        return json({ lines: await new DemoProvider().scan(image) });
+      }
+      case "tutor": {
+        if (judge)
+          throw new ApiError(403, "Universal AI tutoring is disabled in the guided tour.");
+        const data = input(
+          z.strictObject({
+            work: tutorWork,
+            language: z.enum(["en", "es"]).default("en"),
+          }),
+          body,
+        );
+        if (!aiApiKey())
+          throw new ApiError(
+            503,
+            "AI tutoring is not configured on this server. Add GEMINI_API_KEY or AI_API_KEY to check any math topic.",
+          );
+        if (member && connected) {
+          await reserveAi(member, 1);
+        } else {
+          reservePublicTutor(req);
+        }
+        return json(await provider.tutor(data.work, data.language));
+      }
+      case "tutor-followup": {
+        if (judge)
+          throw new ApiError(403, "Universal AI tutoring is disabled in the guided tour.");
+        const data = input(
+          z.strictObject({
+            work: tutorWork,
+            summary: z.string().trim().min(1).max(1000),
+            message: z.string().trim().min(1).max(1000),
+            history: tutorHistory.default([]),
+            language: z.enum(["en", "es"]).default("en"),
+          }),
+          body,
+        );
+        if (!aiApiKey())
+          throw new ApiError(
+            503,
+            "AI tutoring is not configured on this server.",
+          );
+        if (member && connected) {
+          await reserveAi(member, 1);
+        } else {
+          reservePublicTutor(req);
+        }
+        return json(
+          await provider.followUp(
+            data.work,
+            data.summary,
+            data.message,
+            data.history,
+            data.language,
+          ),
+        );
       }
       case "diagnose": {
         const data = input(z.strictObject({ work }), body);

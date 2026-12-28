@@ -1,10 +1,33 @@
 import { z } from "zod";
 import { sampleEvent } from "./tourEvent";
 
-const line = z.string().max(1000);
+const line = z.string().max(1200);
 const skill = z.int().min(0).max(16);
 const fraction = z.number().min(0).max(1);
 const count = z.int().nonnegative();
+export const universalFinding = z.object({
+  line: z.int().min(0).max(19).optional(),
+  label: z.string().min(1).max(140),
+  status: z.enum(["correct", "mistake", "check", "prompt"]),
+  explanation: z.string().min(1).max(1000),
+  hint: z.string().min(1).max(600).optional(),
+});
+export const universalAnalysis = z.object({
+  topic: z.string().min(1).max(140),
+  summary: z.string().min(1).max(1000),
+  status: z.enum(["mistake", "correct", "needs-work", "unclear"]),
+  firstIssueLine: z.int().min(-1).max(19),
+  findings: z.array(universalFinding).max(12),
+  guidingQuestion: z.string().min(1).max(600),
+  hints: z.array(z.string().min(1).max(500)).min(1).max(3),
+  nextStepPrompt: z.string().min(1).max(500),
+  relatedPractice: z.string().min(1).max(500).optional(),
+});
+export const universalFollowUp = z.object({
+  status: z.enum(["correct", "partial", "mistake", "explained"]),
+  reply: z.string().min(1).max(1500),
+  nextQuestion: z.string().max(500).optional(),
+});
 export const classroomSession = z.object({
   member: z
     .object({
@@ -14,6 +37,8 @@ export const classroomSession = z.object({
     })
     .nullable(),
   connected: z.boolean(),
+  canScan: z.boolean().optional(),
+  canTutor: z.boolean().optional(),
   accounts: z.boolean().optional(),
 });
 export const responses = {
@@ -43,7 +68,11 @@ export const responses = {
     lines: z
       .array(z.object({ latex: line, confidence: fraction.optional() }))
       .max(20),
+    topic: z.string().max(140).optional(),
+    kind: z.enum(["steps", "problem"]).optional(),
   }),
+  tutor: universalAnalysis,
+  "tutor-followup": universalFollowUp,
   diagnose: z.object({
     match: z
       .object({

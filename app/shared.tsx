@@ -21,11 +21,12 @@ import { tourEvent } from "../lib/tourEvent";
 import { read, save } from "../lib/device";
 export { MathLine } from "./MathRenderer";
 import type { analytics } from "../lib/db";
-import { classroomSession, responses } from "../lib/responses";
+import { classroomSession, responses, universalAnalysis, universalFollowUp } from "../lib/responses";
 import type { Report } from "../lib/evaluation";
+import type { z } from "zod";
 type Responses = {
   evaluate: Report;
-  scan: { lines: { latex: string; confidence?: number }[] };
+  scan: { lines: { latex: string; confidence?: number }[]; topic?: string; kind?: "steps" | "problem" };
   diagnose: {
     match?: Match;
     uncertain: boolean;
@@ -37,6 +38,8 @@ type Responses = {
     question: string;
     hints: string[];
   };
+  tutor: z.infer<typeof universalAnalysis>;
+  "tutor-followup": z.infer<typeof universalFollowUp>;
   "verify-step": { valid: boolean };
   "teacher/analytics": Awaited<ReturnType<typeof analytics>>;
   "teacher/warmup": { items: { latex: string; question: string }[] };
@@ -44,6 +47,8 @@ type Responses = {
 export const Room = createContext({
   code: "DEMO",
   demo: true,
+  canScan: false,
+  canTutor: false,
   judge: false,
   ready: false,
   scope: "demo",
@@ -155,6 +160,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
         value={{
           code,
           demo: !session.member || !session.connected || judge,
+          canScan: !judge && (Boolean(session.canScan) || Boolean(session.member && session.connected)),
+          canTutor: !judge && (Boolean(session.canTutor) || Boolean(session.member && session.connected)),
           judge,
           scope: judge ? "judge" : (session.member?.scope ?? "demo"),
           accounts: !judge && Boolean(session.accounts),
@@ -295,7 +302,7 @@ export function isJudge() {
 }
 export function useApi() {
   const { es, l } = useLanguage();
-  const { code, demo, judge, scope, ready, accounts } = useContext(Room),
+  const { code, demo, canScan, canTutor, judge, scope, ready, accounts } = useContext(Room),
     [busy, set] = useState(false),
     [error, warn] = useState("");
   const latest = useRef(0),
@@ -311,12 +318,18 @@ export function useApi() {
   }, [busy]);
   const messages: Record<string, string[]> = {
     evaluate: ["Testing sample work…", "Checking classifications…"],
-    scan: ["Reading handwriting…", "Organizing lines…"],
+    scan: ["Reading your photo…", "Organizing equations & questions…"],
     diagnose: [
       "Checking Step 1…",
       "Comparing steps…",
       "Isolating the misconception…",
     ],
+    tutor: [
+      "Reading every line…",
+      "Checking the math & reasoning…",
+      "Writing guided feedback…",
+    ],
+    "tutor-followup": ["Checking your message…", "Preparing guidance…"],
     "verify-step": ["Checking your revision…"],
     "teacher/analytics": ["Gathering class totals…", "Preparing charts…"],
     "teacher/warmup": ["Building a warm-up…"],
@@ -336,9 +349,10 @@ export function useApi() {
     path: K,
     data: object,
     done: (r: Responses[K]) => void,
+    onError?: (status: number, message: string) => boolean,
   ) {
     const writes =
-      path === "diagnose" || path === "verify-step";
+      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "tutor-followup";
     if (writes && activeSubmission.current !== null) return;
     const version = ++latest.current;
     if (writes) activeSubmission.current = version;
@@ -352,7 +366,12 @@ export function useApi() {
     try {
       const res = await fetch("/api/" + path, {
         method: "POST",
-        signal: AbortSignal.any([controller.signal, AbortSignal.timeout(path === "diagnose" ? 40000 : 25000)]),
+        signal: AbortSignal.any([
+          controller.signal,
+          AbortSignal.timeout(
+            path === "diagnose" ? 40000 : path === "scan" || path === "tutor" || path === "tutor-followup" ? 32000 : 25000,
+          ),
+        ]),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           classCode: code,
@@ -366,8 +385,6 @@ export function useApi() {
       const r: unknown = await res.json().catch(() => null);
       if (version !== latest.current) return;
       if (!res.ok) {
-        if (res.status >= 500 || res.status === 408 || res.status === 429)
-          retry.current = () => run(path, data, done);
         const message =
           r &&
           typeof r === "object" &&
@@ -375,6 +392,12 @@ export function useApi() {
           typeof r.error === "string"
             ? r.error
             : "Please try again.";
+        if (onError?.(res.status, message)) {
+          if (activeSubmission.current === version) activeSubmission.current = null;
+          return;
+        }
+        if (res.status >= 500 || res.status === 408 || res.status === 429)
+          retry.current = () => run(path, data, done, onError);
         warn(message);
         return;
       }
@@ -383,7 +406,7 @@ export function useApi() {
       done(parsed.data as Responses[K]);
     } catch (e) {
       if (version === latest.current) {
-        retry.current = () => run(path, data, done);
+        retry.current = () => run(path, data, done, onError);
         warn(
           "We couldn’t reach the server. Check your connection and try again.",
         );
@@ -402,6 +425,8 @@ export function useApi() {
     accounts,
     ready,
     demo,
+    canScan,
+    canTutor,
     judge,
     busy,
     run,
@@ -415,12 +440,18 @@ export function useApi() {
               ? (
                   {
                     evaluate: "Evaluando casos…",
-                    scan: "Leyendo la escritura…",
+                    scan: "Leyendo la foto…",
                     diagnose: [
                       "Verificando los pasos…",
                       "Comparando los pasos…",
                       "Clasificando el error…",
                     ][phase],
+                    tutor: [
+                      "Leyendo cada línea…",
+                      "Revisando las matemáticas y el razonamiento…",
+                      "Preparando comentarios guiados…",
+                    ][phase],
+                    "tutor-followup": "Preparando orientación…",
                     "verify-step": "Comprobando tu cambio…",
                     "teacher/analytics": "Preparando gráficos…",
                     "teacher/warmup": "Preparando la actividad…",

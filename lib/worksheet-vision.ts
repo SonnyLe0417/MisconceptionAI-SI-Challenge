@@ -1,6 +1,7 @@
 import sharp from "sharp";
 import { z } from "zod";
 import { ApiError } from "./access";
+import { provider } from "./provider";
 import { worksheetProblems } from "./worksheet";
 
 export async function prepareScan(image: string) {
@@ -59,6 +60,27 @@ export async function transcribeWorksheet(image: string, key: string) {
       .filter(item => item.type === "message").flatMap(item => item.content ?? []);
     if (output.length !== 1 || output[0].type !== "output_text" || !output[0].text) throw new Error();
     return z.strictObject({ problems: worksheetProblems }).parse(JSON.parse(output[0].text)).problems;
+  } catch (error) {
+    if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError"))
+      throw new ApiError(504, "The scan timed out. You can enter the steps manually or try again.");
+    throw new ApiError(502, "The scan could not read the worksheet. You can enter the steps manually or try again.");
+  }
+}
+
+export async function transcribeWorksheetWithProvider(image: string) {
+  try {
+    const scanned = await provider.scan(image);
+    return worksheetProblems.parse(
+      scanned.length
+        ? [
+            {
+              label: "",
+              kind: "single" as const,
+              lines: scanned.map((line) => ({ math: line.latex, unreadable: false })),
+            },
+          ]
+        : [],
+    );
   } catch (error) {
     if (error instanceof Error && (error.name === "TimeoutError" || error.name === "AbortError"))
       throw new ApiError(504, "The scan timed out. You can enter the steps manually or try again.");

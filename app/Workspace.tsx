@@ -24,7 +24,7 @@ import {
   FlaskConical,
 } from "lucide-react";
 import { samples, skills, tourSamples } from "../lib/taxonomy";
-import { prepare, prepareLibraryCover } from "../lib/image";
+import { dataUrlToBlob, prepare, prepareLibraryCover } from "../lib/image";
 import { MathLine, useApi } from "./shared";
 import { Whiteboard } from "./Whiteboard";
 import { VisualHint } from "./VisualHint";
@@ -37,14 +37,53 @@ import { WorksheetEvidence, WorksheetPractice, worksheetRequest } from "./Worksh
 import { correctionResult, followUpResult, type Problem } from "../lib/worksheet";
 import { checkWorksheetProblem } from "../lib/worksheet-check";
 import { answerRound, initialWorksheetMastery, practiceRound, type PracticeRound } from "../lib/worksheet-practice";
+import { UniversalFeedback, type TutorMessage } from "./UniversalFeedback";
+import { looksOutsideExactMath } from "../lib/provider-shared";
+import { universalAnalysis, universalFollowUp } from "../lib/responses";
 import { tier } from "../lib/bkt";
 import type { z } from "zod";
 import "./worksheet.css";
 function StudentMath({ value }: { value: string }) {
+  const trimmed = value.trim();
+  if (!trimmed) return null;
+  if (trimmed.length > 100 || /[\r\n]/.test(trimmed)) return null;
+  if (/[a-zA-Z]{2,}/.test(trimmed) && !/[=+\-*/^×÷−()\\]/.test(trimmed)) {
+    return null;
+  }
+  const words = trimmed.match(/[a-zA-Z]{2,}/g) ?? [];
+  if (words.length >= 2 && !/^(?:area|perimeter|mean|average|media|promedio|of|de|by|por)/i.test(words[0] ?? "")) {
+    return null;
+  }
   const preview = previewMath(value);
   if (preview) return <MathLine s={preview} />;
-  return value.trim() ? <span className="math-raw">{value}</span> : null;
+  return <span className="math-raw">{value}</span>;
 }
+
+const UNIVERSAL_SAMPLES = [
+  {
+    en: "Quadratics",
+    es: "Cuadráticas",
+    topicEn: "Factoring",
+    topicEs: "Factorización",
+    lines: ["x^2 + 5x + 6 = 0", "(x + 2)(x + 4) = 0", "x = -2 or x = -4"],
+  },
+  {
+    en: "Sequences",
+    es: "Sucesiones",
+    topicEn: "Exponential",
+    topicEs: "Exponencial",
+    lines: [
+      "Ants count: hour 1 = 2400, hour 2 = 1920, hour 3 = 1536. I found ratio 0.8, Figure 0 = 3000, f(x) = 3000(0.8^x), and graphed it as continuous.",
+    ],
+  },
+  {
+    en: "Calculus",
+    es: "Cálculo",
+    topicEn: "Derivatives",
+    topicEs: "Derivadas",
+    lines: ["f(x) = 3x^2 + 2x - 5", "f'(x) = 3x + 2"],
+  },
+];
 
 const MATH_KEYS: { label: string; insert: string; offset?: number; en: string; es: string }[] = [
   { label: "×", insert: " × ", en: "Insert multiply", es: "Insertar multiplicación" },
@@ -92,7 +131,7 @@ function MathKeypad({
 export default function Workspace() {
   const { es, l, tr } = useLanguage();
   const { session } = useAccount();
-  const { demo, judge, run, cancel, busy: checking, notice, warn, accounts } = useApi(),
+  const { demo, canScan, canTutor, judge, run, cancel, busy: checking, notice, warn, accounts } = useApi(),
     file = useRef<HTMLInputElement>(null),
     camera = useRef<HTMLInputElement>(null),
     video = useRef<HTMLVideoElement>(null),
@@ -120,6 +159,9 @@ export default function Workspace() {
     [fix, type] = useState(""),
     [live, stream] = useState(false);
   const [scan, extracted] = useState<(Extracted | null)[]>([]);
+  const [universalResult, setUniversalResult] = useState<z.infer<typeof universalAnalysis>>();
+  const [tutorHistory, setTutorHistory] = useState<TutorMessage[]>([]);
+  const [scanMeta, setScanMeta] = useState<{ topic?: string; kind?: "steps" | "problem" }>();
   const [preparing, setPreparing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [worksheetPhoto, setWorksheetPhoto] = useState<number>();
@@ -135,7 +177,7 @@ export default function Workspace() {
   const analysisHeading = useRef<HTMLHeadingElement>(null);
   const practiceArea = useRef<HTMLDivElement>(null);
   const activeStepRef = useRef(0);
-  const stepInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const stepInputRefs = useRef<(HTMLInputElement | HTMLTextAreaElement | null)[]>([]);
   const fixInputRef = useRef<HTMLInputElement>(null);
   const pendingCursorRef = useRef<{ kind: "step" | "fix"; index: number; pos: number } | null>(null);
   const guestExercises = useRef(new Map<string, PracticeRound>());
@@ -162,6 +204,8 @@ export default function Workspace() {
     setPreparing(false);
     setConfirmed(false);
     show(undefined);
+    setUniversalResult(undefined);
+    setTutorHistory([]);
     hint(0);
     type("");
     success(undefined);
@@ -261,7 +305,7 @@ export default function Workspace() {
     const start = input?.selectionStart ?? current.length;
     const end = input?.selectionEnd ?? start;
     const next = current.slice(0, start) + token + current.slice(end);
-    if (next.length > 200) return;
+    if (next.length > 1200) return;
     pendingCursorRef.current = {
       kind: "step",
       index: targetIndex,
@@ -300,13 +344,77 @@ export default function Workspace() {
     });
   }
 
+  function runUniversalTutor(lines: string[]) {
+    run(
+      "tutor",
+      { work: [...lines], language: es ? "es" : "en" },
+      (r) => {
+        setUniversalResult(r);
+        setTutorHistory([]);
+        requestAnimationFrame(() => {
+          const el = document.getElementById("universal-feedback-heading");
+          el?.focus({ preventScroll: true });
+          el?.scrollIntoView({ block: "start" });
+        });
+      },
+    );
+  }
+
+  function askUniversalFollowUp(
+    message: string,
+    onDone: (reply: z.infer<typeof universalFollowUp>) => void,
+  ) {
+    if (!universalResult) return;
+    const priorHistory = tutorHistory
+      .map((turn) => ({ role: turn.role, text: turn.text }))
+      .slice(-6);
+    setTutorHistory((prev) => [...prev, { role: "student", text: message }]);
+    run(
+      "tutor-followup",
+      {
+        work: [...work],
+        summary: universalResult.summary,
+        message,
+        history: priorHistory,
+        language: es ? "es" : "en",
+      },
+      (reply) => {
+        setTutorHistory((prev) => [
+          ...prev,
+          {
+            role: "tutor",
+            text: reply.reply,
+            status: reply.status,
+            nextQuestion: reply.nextQuestion,
+          },
+        ]);
+        onDone(reply);
+      },
+    );
+  }
+
   function checkSteps() {
     if (busy || !work.length || work.some(line => !line.trim())) return;
     if (image) setConfirmed(true);
-    run("diagnose", { work: [...work], ...(prepared && {classCode:"DEMO"}) }, r => {
-      if (judge) tourEvent(r.index < 0 || r.uncertain ? -1 : r.skill);
-      show(r);
-    });
+    if (canTutor && !judge && !prepared && looksOutsideExactMath(work)) {
+      runUniversalTutor(work);
+      return;
+    }
+    run(
+      "diagnose",
+      { work: [...work], ...(prepared && { classCode: "DEMO" }) },
+      (r) => {
+        if (judge) tourEvent(r.index < 0 || r.uncertain ? -1 : r.skill);
+        show(r);
+      },
+      (status) => {
+        if (status === 422 && canTutor && !judge && !prepared) {
+          runUniversalTutor(work);
+          return true;
+        }
+        return false;
+      },
+    );
   }
 
   async function savePrivateCopy() {
@@ -353,6 +461,23 @@ export default function Workspace() {
       release();
     };
   }, []);
+  function scanImage(url: string) {
+    run("scan", { image: url }, (r) => {
+      extracted(r.lines);
+      setScanMeta(r.topic || r.kind ? { topic: r.topic, kind: r.kind } : undefined);
+      if (r.lines.length) {
+        setWork(r.lines.map((line: { latex: string }) => line.latex));
+      } else {
+        setWork(["", ""]);
+        warn(
+          l(
+            "No math lines were detected in this photo. Try rotating or replacing the image, or type your steps below.",
+            "No se detectaron pasos matemáticos en esta foto. Intenta girar o cambiar la imagen, o escribe tus pasos abajo.",
+          ),
+        );
+      }
+    });
+  }
   async function load(source?: File | string, rotate = false, whiteboard = false) {
     if (!source) return;
     stop();
@@ -360,9 +485,9 @@ export default function Workspace() {
     setPreparing(true);
     try {
       if (typeof source === "string" && !source.startsWith("data:image/"))
-        throw Error();
+        throw Error("Choose a JPG, PNG, or WebP image up to 10 MB.");
       const f = typeof source === "string"
-        ? new File([await (await fetch(source)).blob()], "worksheet.jpg", { type: "image/jpeg" })
+        ? new File([dataUrlToBlob(source)], "worksheet.jpg", { type: "image/jpeg" })
         : source;
       const grouped = !whiteboard && !judge && !!session?.signedIn && !!session.profile && !session.profile.deleting;
       const url = await prepare(f, rotate, grouped ? 2400 : 1500);
@@ -373,22 +498,44 @@ export default function Workspace() {
       setWorksheetPhoto(grouped ? version : undefined);
       pick(-1);
       extracted([]);
+      setScanMeta(undefined);
       setWork(["", ""]);
-      if (!demo && !grouped)
-        run("scan", { image: url }, (r) => {
-          extracted(r.lines);
-          setWork(
-            r.lines.length
-              ? r.lines.map((l: { latex: string }) => l.latex)
-              : ["", ""],
-          );
-        });
-    } catch {
-      if (version === revision.current) warn("Choose a JPG, PNG or WebP up to 10 MB.");
+      if (canScan && !grouped) scanImage(url);
+    } catch (error) {
+      if (version === revision.current)
+        warn(
+          error instanceof Error && error.message
+            ? error.message
+            : l(
+                "Could not read this image. Choose a JPG, PNG, or WebP photo up to 10 MB.",
+                "No se pudo leer esta imagen. Elige una foto JPG, PNG o WebP de hasta 10 MB.",
+              ),
+        );
     } finally {
       if (version === revision.current) setPreparing(false);
     }
   }
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  useEffect(() => {
+    if (work.length || drawing || worksheetPhoto !== undefined) return;
+    function onPaste(event: ClipboardEvent) {
+      const items = event.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.kind === "file" && item.type.startsWith("image/")) {
+          const pasted = item.getAsFile();
+          if (pasted) {
+            event.preventDefault();
+            void loadRef.current(pasted);
+            return;
+          }
+        }
+      }
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  }, [work.length, drawing, worksheetPhoto]);
   async function capture() {
     if (matchMedia("(pointer:coarse)").matches || !navigator.mediaDevices?.getUserMedia)
       return camera.current?.click();
@@ -415,6 +562,9 @@ export default function Workspace() {
     if (video.current) video.current.srcObject = null;
     stream(false);
   }
+  const statusBanner = preparing ? (
+    <p role="status">{l("Preparing image…", "Preparando imagen…")}</p>
+  ) : null;
   const idx = result?.index ?? -2;
   function focusFeedback() {
     feedbackHeading.current?.focus({ preventScroll: true });
@@ -431,14 +581,14 @@ export default function Workspace() {
   function resume() {
     editSteps(fixed ? work.map((line, i) => (i === idx ? fix : line)) : work);
     requestAnimationFrame(() => {
-      const inputs = document.querySelectorAll<HTMLInputElement>(".line input");
+      const inputs = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".line input, .line textarea");
       inputs[
         Math.min(inputs.length - 1, Math.max(0, idx + (fixed ? 1 : 0)))
       ]?.focus();
     });
   }
   function pasteSteps(
-    event: React.ClipboardEvent<HTMLInputElement>,
+    event: React.ClipboardEvent<HTMLInputElement | HTMLTextAreaElement>,
     i: number,
   ) {
     const text = event.clipboardData.getData("text");
@@ -453,11 +603,11 @@ export default function Workspace() {
     while (end < work.length && end < i + lines.length && !work[end].trim())
       end++;
     const updated = [...work.slice(0, i), ...lines, ...work.slice(end)];
-    if (updated.length > 20 || lines.some((s) => s.length > 200)) {
+    if (updated.length > 20 || lines.some((s) => s.length > 1200)) {
       warn(
         l(
-          "Paste up to 20 lines, with at most 200 characters per line.",
-          "Pega hasta 20 líneas de 200 caracteres como máximo.",
+          "Paste up to 20 items, with at most 1,200 characters per item.",
+          "Pega hasta 20 ítems de 1.200 caracteres como máximo.",
         ),
       );
       return;
@@ -491,7 +641,7 @@ export default function Workspace() {
       <input
         hidden
         type="file"
-        accept="image/jpeg,image/webp,image/png"
+        accept="image/jpeg,image/png,image/webp,image/gif,image/avif,image/bmp,image/heic,image/heif"
         ref={file}
         onChange={(e) => {
           const image = e.currentTarget.files?.[0];
@@ -536,8 +686,11 @@ export default function Workspace() {
         <button onClick={stop}>{l("Cancel", "Cancelar")}</button>
       </div>
       {worksheetPhoto !== undefined && image ? (
-        <WorksheetPhoto key={worksheetPhoto} image={image} replace={() => file.current?.click()}
-          retake={() => void capture()} student={session?.profile?.role === "student"} />
+        <>
+          <div className="workspace-status">{statusBanner}{notice}</div>
+          <WorksheetPhoto key={worksheetPhoto} image={image} replace={() => file.current?.click()}
+            retake={() => void capture()} student={session?.profile?.role === "student"} />
+        </>
       ) : !work.length ? (
         <>
           <div className="welcome">
@@ -573,7 +726,10 @@ export default function Workspace() {
                 e.preventDefault();
                 hover(true);
               }}
-              onDragLeave={() => hover(false)}
+              onDragLeave={(e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null))
+                  hover(false);
+              }}
               onDrop={(e) => {
                 e.preventDefault();
                 hover(false);
@@ -612,7 +768,13 @@ export default function Workspace() {
               {drawing ? (
                 <Whiteboard scan={source => load(source, false, true)} />
               ) : (
-                <div className="upload-area">
+                <div
+                  className="upload-area"
+                  onClick={(e) => {
+                    if (!(e.target as HTMLElement).closest("button, a"))
+                      file.current?.click();
+                  }}
+                >
                   <span className="upload-mark"><FileUp aria-hidden="true" /></span>
                   <h2>
                     {l("Drop your work here", "Arrastra tu trabajo aquí")}
@@ -645,6 +807,7 @@ export default function Workspace() {
                   </small>
                 </div>
               )}
+              <div className="workspace-status">{statusBanner}{notice}</div>
             </section>
             <section className="card examples">
               <h2>{l("Try a sample", "Prueba un ejemplo")}</h2>
@@ -675,6 +838,37 @@ export default function Workspace() {
                 ))}
               </div>
               <TopicPicker choose={chooseTopic} />
+              {canTutor && !judge && (
+                <div className="universal-samples">
+                  <small>
+                    {l(
+                      "Or try any math topic",
+                      "O prueba cualquier tema matemático",
+                    )}
+                  </small>
+                  <div className="universal-sample-row">
+                    {UNIVERSAL_SAMPLES.map((item) => (
+                      <button
+                        key={item.en}
+                        type="button"
+                        className="universal-chip"
+                        onClick={() => {
+                          stop();
+                          pick(-1);
+                          setSampleSpanish(es);
+                          setScanMeta({
+                            topic: es ? item.topicEs : item.topicEn,
+                            kind: "problem",
+                          });
+                          editSteps([...item.lines]);
+                        }}
+                      >
+                        {es ? item.es : item.en}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              )}
             </section>
           </div>
           <section className="steps">
@@ -716,7 +910,7 @@ export default function Workspace() {
               ))}
             </div>
           </section>
-          {!demo && (
+          {canScan && (
             <small>
               {l(
                 "Crop out names before uploading. Images are sent to the configured AI provider for transcription.",
@@ -727,10 +921,20 @@ export default function Workspace() {
           {demo && !session?.profile && (
             <small className="mt-8">
               <FlaskConical />{" "}
-              {l(
-                "Demo mode · Samples are transcribed. For your own work, enter the lines manually.",
-                "Modo demo · Transcribe las imágenes que subas.",
-              )}
+              {canTutor
+                ? l(
+                    "Demo mode · Upload any math photo (equations, word problems, sequences, geometry, calculus, stats) for instant AI review.",
+                    "Modo demo · Sube cualquier foto de matemáticas (ecuaciones, problemas verbales, sucesiones, geometría, cálculo, estadística) para revisión con IA.",
+                  )
+                : canScan
+                  ? l(
+                      "Demo mode · Uploaded photos are transcribed automatically. Step checking runs locally.",
+                      "Modo demo · Las fotos subidas se transcriben automáticamente. La revisión de pasos funciona localmente.",
+                    )
+                  : l(
+                      "Demo mode · Samples are transcribed. For your own work, enter the lines manually.",
+                      "Modo demo · Transcribe las imágenes que subas.",
+                    )}
             </small>
           )}
         </>
@@ -783,8 +987,11 @@ export default function Workspace() {
                     alt={l("Submitted math", "Trabajo enviado")}
                   />
                   <div className="actions">
-                    {!result && <button disabled={busy} onClick={() => void load(image, true)}>
+                    {!result && !universalResult && <button disabled={busy} onClick={() => void load(image, true)}>
                       <RotateCw />{l("Rotate", "Girar")}
+                    </button>}
+                    {!result && !universalResult && canScan && <button disabled={busy} onClick={() => scanImage(image)}>
+                      <ScanLine />{l("Rescan", "Volver a escanear")}
                     </button>}
                     <button onClick={() => file.current?.click()}>{l("Replace image", "Cambiar imagen")}</button>
                   </div>
@@ -801,90 +1008,135 @@ export default function Workspace() {
             </section>
             <section className="card">
               <h2 ref={analysisHeading} tabIndex={-1} className="analysis-heading">
-                {result
+                {result || universalResult
                   ? l("Step analysis", "Análisis de pasos")
                   : l("Transcription", "Transcripción")}
               </h2>
-              {!result && (
+              {scanMeta?.topic && !result && !universalResult && (
+                <p className="scan-topic-pill">{scanMeta.topic}</p>
+              )}
+              {!result && !universalResult && (
                 <p>
                   {image ? l(
                     "Compare each line with your image. Check minus signs, numbers, and any missing steps.",
                     "Compara cada línea con tu imagen. Revisa los signos menos, los números y los pasos que falten.",
                   ) : l("Review your steps before checking.", "Revisa tus pasos antes de continuar.")}
-                  {image && demo && l(" Type the lines from your image below.", " Escribe abajo las líneas de tu imagen.")}
+                  {image && !canScan && l(" Type the lines from your image below.", " Escribe abajo las líneas de tu imagen.")}
                 </p>
               )}
-              {!result && !judge && (
+              {!result && !universalResult && !judge && (
                 <small className="my-3">
                   {l(
                     "Paste several lines at once or press Enter for a new step.",
                     "Pega varias líneas o pulsa Intro para añadir un paso.",
                   )}{" "}
-                  {demo &&
-                    l(
-                      "Use one variable throughout. Arithmetic steps can start with =.",
-                      "Usa una sola variable. Los pasos aritméticos pueden empezar con =.",
-                    )}
+                  {canTutor
+                    ? l(
+                        "Works with any math — algebra, quadratics, functions, sequences, geometry, calculus, stats, or word problems.",
+                        "Funciona con cualquier tema: álgebra, cuadráticas, funciones, sucesiones, geometría, cálculo, estadística o problemas verbales.",
+                      )
+                    : demo &&
+                      l(
+                        "Use one variable throughout. Arithmetic steps can start with =.",
+                        "Usa una sola variable. Los pasos aritméticos pueden empezar con =.",
+                      )}
                 </small>
               )}
-              {work.map((s, i) => (
+              {!universalResult && (!result || idx < 0) && (
+                <div className="workspace-status">{statusBanner}{notice}</div>
+              )}
+              {work.map((s, i) => {
+                const useTextarea = !result && !universalResult && (s.length > 100 || /[\r\n]/.test(s));
+                return (
                 <div
                   key={i}
                   className={
                     "line " +
-                    (!result
-                      ? ""
-                      : idx === i
-                        ? fixed
-                          ? "good"
-                          : "bad"
-                        : idx < 0 || idx > i
-                          ? "good"
-                          : "dim")
+                    (universalResult
+                      ? universalResult.firstIssueLine === i
+                        ? "bad"
+                        : "dim"
+                      : !result
+                        ? ""
+                        : idx === i
+                          ? fixed
+                            ? "good"
+                            : "bad"
+                          : idx < 0 || idx > i
+                            ? "good"
+                            : "dim")
                   }
                 >
                   <b>{i + 1}</b>
                   <div className="min-w-0 flex-1">
-                    {!result && (
-                      <input
-                        ref={(el) => {
-                          stepInputRefs.current[i] = el;
-                        }}
-                        aria-label={l("Step ", "Paso ") + (i + 1)}
-                        value={s}
-                        disabled={busy}
-                        onFocus={() => {
-                          activeStepRef.current = i;
-                        }}
-                        onPaste={(event) => pasteSteps(event, i)}
-                        onKeyDown={(event) => {
-                          if (
-                            event.key !== "Enter" ||
-                            event.nativeEvent.isComposing
-                          )
-                            return;
-                          event.preventDefault();
-                          if (!work[i].trim()) return;
-                          if (i === work.length - 1 && work.length < 20)
-                            editSteps([...work, ""]);
-                          requestAnimationFrame(() =>
-                            document
-                              .querySelectorAll<HTMLInputElement>(".line input")
-                              [i + 1]?.focus(),
-                          );
-                        }}
-                        maxLength={200}
-                        placeholder={l("Step ", "Paso ") + (i + 1)}
-                        onChange={(e) =>
-                          editSteps(
-                            work.map((l, j) => (i === j ? e.target.value : l)),
-                          )
-                        }
-                      />
+                    {!result && !universalResult && (
+                      useTextarea ? (
+                        <textarea
+                          ref={(el) => {
+                            stepInputRefs.current[i] = el;
+                          }}
+                          className="step-textarea"
+                          rows={Math.min(8, Math.max(3, Math.ceil(s.length / 72)))}
+                          aria-label={l("Step ", "Paso ") + (i + 1)}
+                          value={s}
+                          disabled={busy}
+                          onFocus={() => {
+                            activeStepRef.current = i;
+                          }}
+                          onPaste={(event) => pasteSteps(event, i)}
+                          maxLength={1200}
+                          placeholder={l("Step or problem ", "Paso o problema ") + (i + 1)}
+                          onChange={(e) =>
+                            editSteps(
+                              work.map((l, j) => (i === j ? e.target.value : l)),
+                            )
+                          }
+                        />
+                      ) : (
+                        <input
+                          ref={(el) => {
+                            stepInputRefs.current[i] = el;
+                          }}
+                          aria-label={l("Step ", "Paso ") + (i + 1)}
+                          value={s}
+                          disabled={busy}
+                          onFocus={() => {
+                            activeStepRef.current = i;
+                          }}
+                          onPaste={(event) => pasteSteps(event, i)}
+                          onKeyDown={(event) => {
+                            if (
+                              event.key !== "Enter" ||
+                              event.nativeEvent.isComposing
+                            )
+                              return;
+                            event.preventDefault();
+                            if (!work[i].trim()) return;
+                            if (i === work.length - 1 && work.length < 20)
+                              editSteps([...work, ""]);
+                            requestAnimationFrame(() =>
+                              document
+                                .querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(".line input, .line textarea")
+                                [i + 1]?.focus(),
+                            );
+                          }}
+                          maxLength={1200}
+                          placeholder={l("Step ", "Paso ") + (i + 1)}
+                          onChange={(e) =>
+                            editSteps(
+                              work.map((l, j) => (i === j ? e.target.value : l)),
+                            )
+                          }
+                        />
+                      )
                     )}
-                    <StudentMath value={fixed && idx === i ? fix : s} />
+                    {universalResult ? (
+                      <p className="step-prose">{s}</p>
+                    ) : (
+                      <StudentMath value={fixed && idx === i ? fix : s} />
+                    )}
                   </div>
-                  {!result && work.length > 1 ? (
+                  {!result && !universalResult && work.length > 1 ? (
                     <button
                       disabled={busy}
                       aria-label={l("Remove step ", "Eliminar paso ") + (i + 1)}
@@ -905,8 +1157,9 @@ export default function Workspace() {
                     ""
                   )}
                 </div>
-              ))}
-              {!result && (
+                );
+              })}
+              {!result && !universalResult && (
                 <>
                   <MathKeypad disabled={busy} onInsert={insertIntoStep} />
                   <div className="actions">
@@ -927,9 +1180,9 @@ export default function Workspace() {
                   </div>
                 </>
               )}
-              {result && (
+              {(result || universalResult) && (
                 <div className="actions flex-wrap">
-                  {idx >= 0 && <button type="button" onClick={focusFeedback}>
+                  {result && idx >= 0 && <button type="button" onClick={focusFeedback}>
                     {l(`Go to step ${idx + 1} feedback`, `Ir a los comentarios del paso ${idx + 1}`)}
                     <ChevronRight aria-hidden="true" />
                   </button>}
@@ -1110,6 +1363,7 @@ export default function Workspace() {
               {judge && !fixed && <a className="tour-report" href="/teacher?judge=1">
                 {l("Open class report", "Abrir informe de clase")} <ArrowRight aria-hidden="true" />
               </a>}
+              <div className="workspace-status">{statusBanner}{notice}</div>
               <Explain
                 match={result.match && inferredSkill === undefined ? { ...result.match, uncertain: true } : result.match}
                 index={idx}
@@ -1124,10 +1378,19 @@ export default function Workspace() {
               />
             </section>
           )}
+          {universalResult && (
+            <UniversalFeedback
+              analysis={universalResult}
+              work={work}
+              busy={busy}
+              onEdit={resume}
+              onAsk={askUniversalFollowUp}
+              history={tutorHistory}
+              notice={<>{statusBanner}{notice}</>}
+            />
+          )}
         </>
       )}
-      {preparing && <p role="status">{l("Preparing image…", "Preparando imagen…")}</p>}
-      {notice}
     </>
   );
 }

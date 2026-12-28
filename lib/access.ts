@@ -97,6 +97,134 @@ function recordJoinFailure(key: string, now: number) {
   }
 }
 
+const SCAN_WINDOW_MS = 15 * 60 * 1000;
+const SCAN_CLIENT_LIMIT = 15;
+const SCAN_GLOBAL_LIMIT = 120;
+const SCAN_MAX_KEYS = 1000;
+const publicScans = new Map<string, { count: number; resetAt: number }>();
+
+export function resetPublicScanLimits() {
+  publicScans.clear();
+}
+
+function activeScanCount(key: string, now: number) {
+  const entry = publicScans.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (entry) publicScans.delete(key);
+    return 0;
+  }
+  return entry.count;
+}
+
+function recordPublicScan(key: string, now: number) {
+  if (!publicScans.has(key) && publicScans.size >= SCAN_MAX_KEYS) {
+    for (const [k, v] of publicScans) {
+      if (v.resetAt <= now) publicScans.delete(k);
+    }
+    if (publicScans.size >= SCAN_MAX_KEYS) {
+      for (const k of publicScans.keys()) {
+        if (k !== "*") {
+          publicScans.delete(k);
+          break;
+        }
+      }
+    }
+  }
+  const current = publicScans.get(key);
+  if (!current || current.resetAt <= now) {
+    publicScans.set(key, { count: 1, resetAt: now + SCAN_WINDOW_MS });
+  } else {
+    current.count += 1;
+  }
+}
+
+export function reservePublicScan(req: Request) {
+  const now = Date.now();
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  const clientKey = (forwarded || realIp || "local").slice(0, 64);
+  if (
+    activeScanCount(clientKey, now) >= SCAN_CLIENT_LIMIT ||
+    activeScanCount("*", now) >= SCAN_GLOBAL_LIMIT
+  ) {
+    throw new ApiError(
+      429,
+      "Too many image scans right now. Try again in a few minutes or enter the steps manually.",
+      60,
+    );
+  }
+  recordPublicScan(clientKey, now);
+  recordPublicScan("*", now);
+}
+
+const TUTOR_WINDOW_MS = 15 * 60 * 1000;
+const TUTOR_CLIENT_LIMIT = 30;
+const TUTOR_GLOBAL_LIMIT = 240;
+const publicTutors = new Map<string, { count: number; resetAt: number }>();
+
+export function resetPublicTutorLimits() {
+  publicTutors.clear();
+}
+
+function activeCountIn(
+  map: Map<string, { count: number; resetAt: number }>,
+  key: string,
+  now: number,
+) {
+  const entry = map.get(key);
+  if (!entry || entry.resetAt <= now) {
+    if (entry) map.delete(key);
+    return 0;
+  }
+  return entry.count;
+}
+
+function recordCountIn(
+  map: Map<string, { count: number; resetAt: number }>,
+  key: string,
+  now: number,
+  windowMs: number,
+) {
+  if (!map.has(key) && map.size >= SCAN_MAX_KEYS) {
+    for (const [k, v] of map) {
+      if (v.resetAt <= now) map.delete(k);
+    }
+    if (map.size >= SCAN_MAX_KEYS) {
+      for (const k of map.keys()) {
+        if (k !== "*") {
+          map.delete(k);
+          break;
+        }
+      }
+    }
+  }
+  const current = map.get(key);
+  if (!current || current.resetAt <= now) {
+    map.set(key, { count: 1, resetAt: now + windowMs });
+  } else {
+    current.count += 1;
+  }
+}
+
+export function reservePublicTutor(req: Request) {
+  const now = Date.now();
+  const forwarded = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const realIp = req.headers.get("x-real-ip")?.trim();
+  const clientKey = (forwarded || realIp || "local").slice(0, 64);
+  if (
+    activeCountIn(publicTutors, clientKey, now) >= TUTOR_CLIENT_LIMIT ||
+    activeCountIn(publicTutors, "*", now) >= TUTOR_GLOBAL_LIMIT
+  ) {
+    throw new ApiError(
+      429,
+      "Too many AI tutor requests right now. Try again in a few minutes.",
+      60,
+    );
+  }
+  recordCountIn(publicTutors, clientKey, now, TUTOR_WINDOW_MS);
+  recordCountIn(publicTutors, "*", now, TUTOR_WINDOW_MS);
+}
+
 export function joinClassroom(room: string, credential: string) {
   const now = Date.now();
   if (

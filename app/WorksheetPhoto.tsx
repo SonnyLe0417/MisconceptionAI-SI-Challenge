@@ -5,7 +5,7 @@ import { z } from "zod";
 import { ArrowDown, ArrowUp, Camera, ChevronDown, Crop, Ellipsis, Plus, RotateCw, ScanLine, Upload } from "lucide-react";
 import { labelLength, lineLength, lineLimit, problemLimit, scanBudget, worksheetProblems, worksheetResult, type Problem, type ScanBudget, type WorksheetResult } from "../lib/worksheet";
 import { WorksheetTutor } from "./WorksheetTutor";
-import { prepareLibraryCover } from "../lib/image";
+import { dataUrlToBlob, decodeImage, prepareLibraryCover } from "../lib/image";
 import { classroomRequest } from "./classroom/client";
 import { useLanguage } from "./locale";
 
@@ -27,11 +27,11 @@ function closeStepOptions(details: HTMLDetailsElement) {
 
 async function editPhoto(source: string, { top, right, bottom, left }: typeof zeroCrop, rotate: boolean) {
   if (!source.startsWith("data:image/")) throw Error();
-  const bitmap = await createImageBitmap(await (await fetch(source)).blob());
+  const decoded = await decodeImage(dataUrlToBlob(source));
   try {
     const canvas = document.createElement("canvas");
-    const width = Math.max(1, Math.round(bitmap.width * (100 - left - right) / 100));
-    const height = Math.max(1, Math.round(bitmap.height * (100 - top - bottom) / 100));
+    const width = Math.max(1, Math.round(decoded.width * (100 - left - right) / 100));
+    const height = Math.max(1, Math.round(decoded.height * (100 - top - bottom) / 100));
     canvas.width = rotate ? height : width;
     canvas.height = rotate ? width : height;
     const ctx = canvas.getContext("2d");
@@ -40,10 +40,10 @@ async function editPhoto(source: string, { top, right, bottom, left }: typeof ze
       ctx.translate(canvas.width, 0);
       ctx.rotate(Math.PI / 2);
     }
-    ctx.drawImage(bitmap, bitmap.width * left / 100, bitmap.height * top / 100, width, height, 0, 0, width, height);
+    ctx.drawImage(decoded.source, decoded.width * left / 100, decoded.height * top / 100, width, height, 0, 0, width, height);
     return canvas.toDataURL("image/jpeg", 0.9);
   } finally {
-    bitmap.close();
+    decoded.close();
   }
 }
 
@@ -278,7 +278,7 @@ export function WorksheetPhoto({ image, replace, retake, student }: {
             <button onClick={() => void adjustPhoto(false)} disabled={!!active || cropEdges.every(edge => margins[edge] === 0)}>{l("Apply crop", "Aplicar recorte")}</button>
           </div>}
           <div className="worksheet-scan">
-            <p>{l("Crop out names before scanning. The photo is sent to OpenAI to transcribe the math.", "Recorta los nombres antes de escanear. La foto se envía a OpenAI para transcribir las matemáticas.")}</p>
+            <p>{l("Crop out names before scanning. The photo is sent to the configured AI provider to transcribe the math.", "Recorta los nombres antes de escanear. La foto se envía al proveedor de IA configurado para transcribir las matemáticas.")}</p>
             {student && <p>{l("Saving to Library keeps a small private cover of the current photo.", "Guardar en Biblioteca conserva una portada privada pequeña de la foto actual.")}</p>}
             {budget && <p role="status">{l(`${budget.remaining} of 10 scans left. Resets at`, `Quedan ${budget.remaining} de 10 escaneos. Se restablece a las`)} {new Date(budget.resetsAt).toLocaleString(es ? "es" : "en")}.</p>}
             {available === false && <p>{l("Automatic scanning is unavailable. You can still enter your work.", "El escaneo automático no está disponible. Aún puedes escribir tu trabajo.")}</p>}

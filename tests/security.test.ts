@@ -4,7 +4,11 @@ import { createHash, randomBytes } from "node:crypto";
 import {
   ApiError,
   joinClassroom,
+  reservePublicScan,
+  reservePublicTutor,
   resetJoinLimits,
+  resetPublicScanLimits,
+  resetPublicTutorLimits,
   sameOrigin,
   sessionCookie,
 } from "../lib/access";
@@ -12,7 +16,14 @@ import { MathInputError, previewMath } from "../lib/expression";
 import { stepReader } from "../lib/steps";
 import { checkWorksheetProblem } from "../lib/worksheet-check";
 import { diagnoseChange } from "../lib/classifier";
-import { aiApiKey, provider } from "../lib/provider";
+import {
+  aiApiKey,
+  extractJsonContent,
+  looksOutsideExactMath,
+  parseScanLines,
+  provider,
+} from "../lib/provider";
+import { universalAnalysis } from "../lib/responses";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -221,4 +232,160 @@ test("provider reads env dynamically and strips trailing slashes from AI_BASE_UR
   } finally {
     globalThis.fetch = origFetch;
   }
+});
+
+test("reservePublicScan enforces per-IP limits and isolates clients", () => {
+  resetPublicScanLimits();
+  try {
+    const reqA = () =>
+      new Request("https://app.example/api/scan", {
+        headers: { "x-forwarded-for": "203.0.113.10, 10.0.0.1" },
+      });
+    const reqB = () =>
+      new Request("https://app.example/api/scan", {
+        headers: { "x-forwarded-for": "203.0.113.20" },
+      });
+    for (let i = 0; i < 15; i++) {
+      assert.doesNotThrow(() => reservePublicScan(reqA()));
+    }
+    assert.throws(
+      () => reservePublicScan(reqA()),
+      (err: unknown) =>
+        err instanceof ApiError && err.status === 429 && err.retryAfter === 60,
+    );
+    assert.doesNotThrow(() => reservePublicScan(reqB()));
+  } finally {
+    resetPublicScanLimits();
+  }
+});
+
+test("parseScanLines accepts flexible boxes, strips delimiters, and bounds input", () => {
+  const parsed = parseScanLines({
+    lines: [
+      { latex: "$2(x+3)=14$", box: [232, 69, 401, 462], confidence: 98 },
+      { latex: "\\(2x+3=14\\)", confidence: 0.91 },
+      { latex: "   " },
+      { latex: "$$x=11/2$$", box: [0, 0, 1, 1], extra: "ignored" },
+    ],
+  });
+  assert.deepEqual(parsed, [
+    { latex: "2(x+3)=14", confidence: 0.98 },
+    { latex: "2x+3=14", confidence: 0.91 },
+    { latex: "x=11/2" },
+  ]);
+  assert.throws(() =>
+    parseScanLines({ lines: Array.from({ length: 21 }, () => ({ latex: "1+1" })) }),
+  );
+  assert.throws(() => parseScanLines({ lines: [{ latex: "x".repeat(1201) }] }));
+});
+
+test("looksOutsideExactMath routes word problems and advanced math while keeping exact math local", () => {
+  assert.equal(looksOutsideExactMath(["2(x + 3) = 14", "2x + 3 = 14"]), false);
+  assert.equal(looksOutsideExactMath(["1/2 + 1/3", "2/5"]), false);
+  assert.equal(looksOutsideExactMath(["area of a 4 by 5 rectangle"]), false);
+  assert.equal(looksOutsideExactMath(["20% of 80"]), false);
+  assert.equal(looksOutsideExactMath(["f(x) = 3000(0.8^x)"]), true);
+  assert.equal(looksOutsideExactMath(["x^2 + 5x + 6 = 0", "f'(x) = 2x + 5"]), true);
+  assert.equal(looksOutsideExactMath(["Idk"]), true);
+  assert.equal(
+    looksOutsideExactMath(["Ants word problem: hour 1 = 2400, ratio 0.8"]),
+    true,
+  );
+  assert.equal(looksOutsideExactMath(["2x + 3 < 9"]), true);
+});
+
+test("reservePublicTutor enforces per-IP limits and isolates clients", () => {
+  resetPublicTutorLimits();
+  try {
+    const reqA = () =>
+      new Request("https://app.example/api/tutor", {
+        headers: { "x-forwarded-for": "198.51.100.10" },
+      });
+    const reqB = () =>
+      new Request("https://app.example/api/tutor", {
+        headers: { "x-forwarded-for": "198.51.100.20" },
+      });
+    for (let i = 0; i < 30; i++) {
+      assert.doesNotThrow(() => reservePublicTutor(reqA()));
+    }
+    assert.throws(
+      () => reservePublicTutor(reqA()),
+      (err: unknown) =>
+        err instanceof ApiError && err.status === 429 && err.retryAfter === 60,
+    );
+    assert.doesNotThrow(() => reservePublicTutor(reqB()));
+  } finally {
+    resetPublicTutorLimits();
+  }
+});
+
+test("universalAnalysis validates structured AI tutor responses", () => {
+  const valid = universalAnalysis.safeParse({
+    topic: "Sequences & Domain",
+    summary: "Strong exponential setup; check domain order and continuity.",
+    status: "needs-work",
+    firstIssueLine: 1,
+    findings: [
+      {
+        line: 0,
+        label: "Ants model",
+        status: "correct",
+        explanation: "Ratio 0.8 and Figure 0 = 3000 match the data.",
+      },
+      {
+        line: 1,
+        label: "Domain interval",
+        status: "mistake",
+        explanation: "Interval notation must go from smallest to largest.",
+        hint: "Try starting at 1 and going toward +infinity.",
+      },
+    ],
+    guidingQuestion: "Should the ant graph be discrete or continuous?",
+    hints: ["Can you have half an ant?", "Look at how often counts occur.", "Compare dots vs a solid curve."],
+    nextStepPrompt: "Rewrite the domain or ask why…",
+  });
+  assert.equal(valid.success, true);
+  assert.equal(universalAnalysis.safeParse({ topic: "Missing fields" }).success, false);
+});
+
+test("extractJsonContent unwraps code fences and text arrays and rejects empty content", () => {
+  assert.deepEqual(
+    extractJsonContent("```json\n{\"lines\":[{\"latex\":\"1+1\"}]}\n```"),
+    { lines: [{ latex: "1+1" }] },
+  );
+  assert.deepEqual(
+    extractJsonContent([{ text: "{\"skill\":" }, { text: "0}" }]),
+    { skill: 0 },
+  );
+  assert.deepEqual(
+    extractJsonContent("{\"summary\":\"Domain is [1, \\infty)\"}"),
+    { summary: "Domain is [1, \\infty)" },
+  );
+  assert.throws(() => extractJsonContent(""));
+  assert.throws(() => extractJsonContent(null));
+});
+
+test("aiApiKey falls back to OPENAI_API_KEY when AI_API_KEY is unset", () => {
+  withEnv(
+    {
+      AI_PROVIDER: undefined,
+      AI_API_KEY: undefined,
+      OPENAI_API_KEY: "openai-env-key",
+      GEMINI_API_KEY: undefined,
+    },
+    () => {
+      assert.equal(aiApiKey(), "openai-env-key");
+    },
+  );
+  withEnv(
+    {
+      AI_PROVIDER: "openai",
+      AI_API_KEY: "",
+      OPENAI_API_KEY: "openai-env-key-2",
+      GEMINI_API_KEY: "gemini-env-key",
+    },
+    () => {
+      assert.equal(aiApiKey(), "openai-env-key-2");
+    },
+  );
 });

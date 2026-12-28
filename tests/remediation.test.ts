@@ -13,8 +13,14 @@ import { classify } from "../lib/classifier";
 import { DemoProvider, aiApiKey } from "../lib/provider";
 
 test("Gemini key is selected as primary or fallback", () => {
-  const before = { provider:process.env.AI_PROVIDER, gemini:process.env.GEMINI_API_KEY, openai:process.env.AI_API_KEY };
+  const before = {
+    provider: process.env.AI_PROVIDER,
+    gemini: process.env.GEMINI_API_KEY,
+    openai: process.env.AI_API_KEY,
+    openaiFallback: process.env.OPENAI_API_KEY,
+  };
   try {
+    delete process.env.OPENAI_API_KEY;
     process.env.GEMINI_API_KEY="gemini-test";
     process.env.AI_API_KEY="openai-test";
     process.env.AI_PROVIDER="gemini";
@@ -26,7 +32,7 @@ test("Gemini key is selected as primary or fallback", () => {
     process.env.AI_PROVIDER="demo";
     assert.equal(aiApiKey(),undefined);
   } finally {
-    for(const [key,value] of Object.entries({AI_PROVIDER:before.provider,GEMINI_API_KEY:before.gemini,AI_API_KEY:before.openai}))
+    for(const [key,value] of Object.entries({AI_PROVIDER:before.provider,GEMINI_API_KEY:before.gemini,AI_API_KEY:before.openai,OPENAI_API_KEY:before.openaiFallback}))
       if(value===undefined) delete process.env[key]; else process.env[key]=value;
   }
 });
