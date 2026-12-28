@@ -3,7 +3,7 @@ import sharp from "sharp";
 import { z } from "zod";
 import { ApiError, readJson, sameOrigin } from "../../../lib/access";
 import { MathInputError, previewMath } from "../../../lib/expression";
-import { authClient, learningAdmin, learningCommand, learningConfigured, profileCommand, worksheetCommand } from "../../../lib/learning-server";
+import { authClient, learningAdmin, learningCommand, learningConfigured, profileCommand, requestOrigin, safeNextPath, worksheetCommand } from "../../../lib/learning-server";
 import { profileLength, profileLimits, profilePhotoLimit } from "../../../lib/profile";
 import { libraryCoverBytes, libraryCoverDimension, libraryCursor, libraryEntry, libraryPageSize } from "../../../lib/library";
 import { DemoProvider } from "../../../lib/provider";
@@ -35,6 +35,7 @@ const work = { id, lines, revision: z.int().min(0).max(2147483646) };
 const schemas = {
   signup: z.strictObject({ email, password: newPassword }),
   signin: z.strictObject({ email, password }),
+  "oauth-google": z.strictObject({ next: z.string().max(120).optional() }),
   verify: z.strictObject({ email, code }),
   resend: z.strictObject({ email }),
   recover: z.strictObject({ email }),
@@ -263,6 +264,22 @@ export async function POST(request: Request) {
       if (error) throw new ApiError(error.status === 429 ? 429 : 401, error.code === "email_not_confirmed" ?
         "Verify your email with the code sent to you." : "Sign-in failed. Check your email and password.");
       return json({ ok: true });
+    }
+    if (action === "oauth-google") {
+      const body = await readAction(payload, action);
+      const next = safeNextPath(body.next, "/classroom");
+      const redirectTo = `${requestOrigin(request)}/api/auth/callback?next=${encodeURIComponent(next)}`;
+      const { data, error } = await supabase.auth.signInWithOAuth({
+        provider: "google",
+        options: { redirectTo },
+      });
+      if (error || !data?.url) {
+        throw new ApiError(
+          503,
+          "Google sign-in is not available right now. Check Supabase Google provider settings or use email sign-in.",
+        );
+      }
+      return json({ url: data.url });
     }
     if (action === "verify" || action === "reset") {
       const body = await readAction(payload, action);

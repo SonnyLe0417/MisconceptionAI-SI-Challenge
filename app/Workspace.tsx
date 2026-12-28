@@ -144,7 +144,7 @@ function MathKeypad({
 export default function Workspace() {
   const { es, l, tr } = useLanguage();
   const { session } = useAccount();
-  const { demo, canScan, canTutor, judge, run, cancel, busy: checking, notice, warn, accounts } = useApi(),
+  const { demo, canScan, canTutor, judge, scope, run, cancel, busy: checking, notice, warn, accounts } = useApi(),
     file = useRef<HTMLInputElement>(null),
     camera = useRef<HTMLInputElement>(null),
     video = useRef<HTMLVideoElement>(null),
@@ -176,6 +176,16 @@ export default function Workspace() {
   const [tutorHistory, setTutorHistory] = useState<TutorMessage[]>([]);
   const [pendingFollowUp, setPendingFollowUp] = useState<string>();
   const [scanMeta, setScanMeta] = useState<{ topic?: string; kind?: "steps" | "problem" }>();
+  const [guidedStage, setGuidedStage] = useState<null | "confirm" | "solve">(null);
+  const [detectedQuestions, setDetectedQuestions] = useState<{ number: number; text: string }[]>([]);
+  const [selectedQuestionIdx, setSelectedQuestionIdx] = useState<number | null>(null);
+  const [problemDraft, setProblemDraft] = useState("");
+  const [confirmedProblem, setConfirmedProblem] = useState("");
+  const [scratchpad, setScratchpad] = useState("");
+  const [showOriginalPhoto, setShowOriginalPhoto] = useState(false);
+  const [solveWithBoard, setSolveWithBoard] = useState(false);
+  const scratchpadRef = useRef<HTMLTextAreaElement>(null);
+  const pendingScratchCursor = useRef<number | null>(null);
   const [preparing, setPreparing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [worksheetPhoto, setWorksheetPhoto] = useState<number>();
@@ -538,6 +548,87 @@ export default function Workspace() {
       release();
     };
   }, []);
+  useLayoutEffect(() => {
+    const pos = pendingScratchCursor.current;
+    if (pos === null || !scratchpadRef.current) return;
+    pendingScratchCursor.current = null;
+    scratchpadRef.current.focus();
+    scratchpadRef.current.setSelectionRange(pos, pos);
+  }, [scratchpad]);
+
+  useLayoutEffect(() => {
+    const el = scratchpadRef.current;
+    if (!el) return;
+    el.style.height = "auto";
+    el.style.height = `${Math.max(140, el.scrollHeight)}px`;
+  }, [scratchpad, guidedStage, solveWithBoard]);
+
+  function insertIntoScratchpad(token: string, cursorOffset = 0) {
+    if (busy) return;
+    const el = scratchpadRef.current;
+    const start = el?.selectionStart ?? scratchpad.length;
+    const end = el?.selectionEnd ?? start;
+    const next = scratchpad.slice(0, start) + token + scratchpad.slice(end);
+    if (next.length > 4000) return;
+    pendingScratchCursor.current = start + token.length + cursorOffset;
+    setScratchpad(next);
+  }
+
+  function transcribeImage(url: string) {
+    run("transcribe", { image: url }, (r) => {
+      extracted(r.lines);
+      setScanMeta(r.topic || r.kind ? { topic: r.topic, kind: r.kind } : undefined);
+      const questions = r.questions ?? [];
+      setDetectedQuestions(questions);
+      if (questions.length >= 2) {
+        setSelectedQuestionIdx(0);
+        setProblemDraft(questions[0].text);
+      } else {
+        setSelectedQuestionIdx(null);
+        const joined = r.lines.map((l) => l.latex.trim()).filter(Boolean).join("\n");
+        setProblemDraft(joined);
+        if (!joined) {
+          warn(
+            l(
+              "No problem text was detected. Try rotating or replacing the photo, or type the problem below.",
+              "No se detectó texto del problema. Intenta girar o cambiar la foto, o escribe el problema abajo.",
+            ),
+          );
+        }
+      }
+    });
+  }
+
+  function runCheckSteps() {
+    const lines = scratchpad
+      .split(/\r\n?|\n/)
+      .map((line) => line.trim())
+      .filter(Boolean)
+      .slice(0, 20);
+    if (!confirmedProblem.trim() || !lines.length || busy) return;
+    setWork(lines);
+    const photo = image.startsWith("data:image/jpeg;base64,") ? image : undefined;
+    run(
+      "check-steps",
+      {
+        confirmedProblem: confirmedProblem.trim(),
+        studentWork: lines,
+        language: es ? "es" : "en",
+        ...(photo ? { image: photo } : {}),
+      },
+      (r) => {
+        setUniversalResult(r);
+        setTutorHistory([]);
+        setPendingFollowUp(undefined);
+        requestAnimationFrame(() => {
+          const el = document.getElementById("universal-feedback-heading");
+          el?.focus({ preventScroll: true });
+          el?.scrollIntoView({ block: "start" });
+        });
+      },
+    );
+  }
+
   function scanImage(url: string) {
     run("scan", { image: url }, (r) => {
       extracted(r.lines);
@@ -582,8 +673,22 @@ export default function Workspace() {
       pick(-1);
       extracted([]);
       setScanMeta(undefined);
-      setWork(["", ""]);
-      if (canScan && !grouped) scanImage(url);
+      if ((canScan || canTutor) && !judge && !grouped && !whiteboard && scope === "demo") {
+        setGuidedStage("confirm");
+        setConfirmedProblem("");
+        setProblemDraft("");
+        setDetectedQuestions([]);
+        setSelectedQuestionIdx(null);
+        setScratchpad("");
+        setShowOriginalPhoto(false);
+        setSolveWithBoard(false);
+        setWork([]);
+        transcribeImage(url);
+      } else {
+        setGuidedStage(null);
+        setWork(["", ""]);
+        if (canScan && !grouped) scanImage(url);
+      }
     } catch (error) {
       if (version === revision.current)
         warn(
@@ -601,7 +706,7 @@ export default function Workspace() {
   const loadRef = useRef(load);
   loadRef.current = load;
   useEffect(() => {
-    if (work.length || drawing || worksheetPhoto !== undefined) return;
+    if (work.length || drawing || worksheetPhoto !== undefined || guidedStage !== null) return;
     function onPaste(event: ClipboardEvent) {
       const items = event.clipboardData?.items;
       if (!items) return;
@@ -618,7 +723,7 @@ export default function Workspace() {
     }
     window.addEventListener("paste", onPaste);
     return () => window.removeEventListener("paste", onPaste);
-  }, [work.length, drawing, worksheetPhoto]);
+  }, [work.length, drawing, worksheetPhoto, guidedStage]);
   async function capture() {
     if (matchMedia("(pointer:coarse)").matches || !navigator.mediaDevices?.getUserMedia)
       return camera.current?.click();
@@ -779,6 +884,275 @@ export default function Workspace() {
           <WorksheetPhoto key={worksheetPhoto} image={image} replace={() => file.current?.click()}
             retake={() => void capture()} student={session?.profile?.role === "student"} />
         </>
+      ) : guidedStage === "confirm" && image ? (
+        <>
+          <button type="button" onClick={() => location.assign("/workspace")}>
+            {l("\u2190 Start over", "← Reiniciar")}
+          </button>
+          <div className="stage-indicator" aria-label={l("Workflow progress", "Progreso")}>
+            <span className="stage-pill" data-active="true">1. {l("Confirm problem", "Confirmar problema")}</span>
+            <span className="stage-pill">2. {l("Solve", "Resolver")}</span>
+            <span className="stage-pill">3. {l("Feedback", "Comentarios")}</span>
+          </div>
+          <h1 className="mt-5 review-title" tabIndex={-1}>
+            {l("Confirm the problem", "Confirma el problema")}
+          </h1>
+          <div className="split mt-6">
+            <section className="card">
+              <h2>{l("Original image", "Imagen original")}</h2>
+              <img
+                className="my-5 max-h-96 mx-auto"
+                src={image}
+                alt={l("Submitted math", "Trabajo enviado")}
+              />
+              <div className="actions">
+                <button type="button" disabled={busy} onClick={() => void load(image, true)}>
+                  <RotateCw />{l("Rotate", "Girar")}
+                </button>
+                <button type="button" disabled={busy} onClick={() => transcribeImage(image)}>
+                  <ScanLine />{l("Rescan", "Volver a escanear")}
+                </button>
+                <button type="button" onClick={() => file.current?.click()}>
+                  {l("Replace image", "Cambiar imagen")}
+                </button>
+              </div>
+            </section>
+            <section className="card">
+              <h2>{l("Extracted problem", "Problema extraído")}</h2>
+              {scanMeta?.topic && <p className="scan-topic-pill">{scanMeta.topic}</p>}
+              <p>
+                {l(
+                  "Check the transcription for any mistakes (numbers, minus signs, or wording). Edit anything that looks off, then confirm.",
+                  "Revisa la transcripción por si hay errores (números, signos menos o redacción). Edita lo necesario y luego confirma.",
+                )}
+              </p>
+              {detectedQuestions.length >= 2 && (
+                <div className="question-picker" role="group" aria-label={l("Select question", "Seleccionar pregunta")}>
+                  {detectedQuestions.map((q, idx) => (
+                    <button
+                      key={q.number}
+                      type="button"
+                      className="question-chip"
+                      aria-pressed={selectedQuestionIdx === idx}
+                      onClick={() => {
+                        setSelectedQuestionIdx(idx);
+                        setProblemDraft(q.text);
+                      }}
+                    >
+                      {l(`Question ${q.number}`, `Pregunta ${q.number}`)}
+                    </button>
+                  ))}
+                  <button
+                    type="button"
+                    className="question-chip"
+                    aria-pressed={selectedQuestionIdx === null}
+                    onClick={() => {
+                      setSelectedQuestionIdx(null);
+                      setProblemDraft(detectedQuestions.map((q) => q.text).join("\n\n"));
+                    }}
+                  >
+                    {l("All questions", "Todas")}
+                  </button>
+                </div>
+              )}
+              <div className="workspace-status">{statusBanner}{notice}</div>
+              <textarea
+                className="problem-editor mt-3"
+                rows={Math.min(12, Math.max(5, problemDraft.split("\n").length + 2))}
+                maxLength={3000}
+                aria-label={l("Confirmed problem text", "Texto del problema confirmado")}
+                placeholder={l(
+                  "Extracting your problem from the image…",
+                  "Extrayendo el problema de la imagen…",
+                )}
+                value={problemDraft}
+                disabled={busy}
+                onChange={(e) => setProblemDraft(e.target.value)}
+              />
+              <div className="actions mt-4">
+                <button
+                  type="button"
+                  className="primary"
+                  disabled={busy || !problemDraft.trim()}
+                  onClick={() => {
+                    setConfirmedProblem(problemDraft.trim());
+                    setConfirmed(true);
+                    setUniversalResult(undefined);
+                    setTutorHistory([]);
+                    setPendingFollowUp(undefined);
+                    setGuidedStage("solve");
+                    requestAnimationFrame(() => scratchpadRef.current?.focus());
+                  }}
+                >
+                  {l("Looks right — Start Solving", "Se ve bien — Empezar a resolver")}{" "}
+                  <ArrowRight aria-hidden="true" />
+                </button>
+              </div>
+            </section>
+          </div>
+        </>
+      ) : guidedStage === "solve" && confirmedProblem ? (
+        <>
+          <button type="button" onClick={() => location.assign("/workspace")}>
+            {l("\u2190 Start over", "← Reiniciar")}
+          </button>
+          <div className="stage-indicator" aria-label={l("Workflow progress", "Progreso")}>
+            <span className="stage-pill" data-done="true">
+              <Check aria-hidden="true" /> 1. {l("Confirm problem", "Confirmar problema")}
+            </span>
+            <span className="stage-pill" data-active={!universalResult ? "true" : undefined} data-done={universalResult ? "true" : undefined}>
+              2. {l("Solve", "Resolver")}
+            </span>
+            <span className="stage-pill" data-active={universalResult ? "true" : undefined}>
+              3. {l("Feedback", "Comentarios")}
+            </span>
+          </div>
+          <h1 className="mt-5 review-title" tabIndex={-1}>
+            {l("Solve the problem", "Resuelve el problema")}
+          </h1>
+          <section className="pinned-problem mt-4" aria-label={l("Confirmed problem", "Problema confirmado")}>
+            <div className="pinned-problem-head">
+              <span className="scan-topic-pill">
+                {scanMeta?.topic || l("Confirmed problem", "Problema confirmado")}
+              </span>
+              <div className="pinned-problem-actions">
+                {image && (
+                  <button
+                    type="button"
+                    aria-expanded={showOriginalPhoto}
+                    onClick={() => setShowOriginalPhoto((v) => !v)}
+                  >
+                    {showOriginalPhoto
+                      ? l("Hide original image", "Ocultar imagen original")
+                      : l("View original image", "Ver imagen original")}
+                  </button>
+                )}
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => {
+                    setProblemDraft(confirmedProblem);
+                    setGuidedStage("confirm");
+                    invalidateReview();
+                  }}
+                >
+                  {l("Edit problem", "Editar problema")}
+                </button>
+              </div>
+            </div>
+            <p className="pinned-problem-text">{confirmedProblem}</p>
+            {showOriginalPhoto && image && (
+              <img
+                className="pinned-problem-img"
+                src={image}
+                alt={l("Submitted math", "Trabajo enviado")}
+              />
+            )}
+          </section>
+
+          <section className="card mt-5">
+            <div className="solve-mode-tabs" role="group" aria-label={l("Work mode", "Modo de trabajo")}>
+              <button
+                type="button"
+                aria-pressed={!solveWithBoard}
+                onClick={() => setSolveWithBoard(false)}
+              >
+                <Type aria-hidden="true" /> {l("Type work", "Escribir trabajo")}
+              </button>
+              <button
+                type="button"
+                aria-pressed={solveWithBoard}
+                onClick={() => setSolveWithBoard(true)}
+              >
+                <PencilLine aria-hidden="true" /> {l("Whiteboard", "Pizarra")}
+              </button>
+            </div>
+
+            {solveWithBoard ? (
+              <Whiteboard
+                scan={(source) => void load(source, false, true)}
+                initialProblem={{
+                  image,
+                  lines: [confirmedProblem],
+                  topic: scanMeta?.topic,
+                }}
+              />
+            ) : (
+              <>
+                <p className="mb-3">
+                  {l(
+                    "Write your work line by line — press Enter for a new step. We’ll check if it matches the problem before grading your steps.",
+                    "Escribe tu trabajo línea por línea; pulsa Intro para un nuevo paso. Comprobaremos si coincide con el problema antes de revisar tus pasos.",
+                  )}
+                </p>
+                <textarea
+                  ref={scratchpadRef}
+                  className="scratchpad-input"
+                  rows={5}
+                  maxLength={4000}
+                  disabled={busy}
+                  aria-label={l("Your solution work", "Tu procedimiento")}
+                  placeholder={l(
+                    "Example:\nf(3) = 10\nf(8) = 7\n...",
+                    "Ejemplo:\nf(3) = 10\nf(8) = 7\n...",
+                  )}
+                  value={scratchpad}
+                  onChange={(e) => setScratchpad(e.target.value)}
+                  onKeyDown={(e) => {
+                    if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && !e.nativeEvent.isComposing) {
+                      e.preventDefault();
+                      runCheckSteps();
+                    }
+                  }}
+                />
+                <MathKeypad disabled={busy} onInsert={insertIntoScratchpad} />
+                {scratchpad.trim() && (
+                  <div className="scratchpad-preview" aria-label={l("Live math preview", "Vista previa matemática")}>
+                    <small>{l("Preview", "Vista previa")}</small>
+                    {scratchpad
+                      .split(/\r\n?|\n/)
+                      .map((line) => line.trim())
+                      .filter(Boolean)
+                      .slice(0, 12)
+                      .map((line, i) => (
+                        <div key={i} className="scratchpad-preview-line">
+                          <StudentMath value={line} />
+                        </div>
+                      ))}
+                  </div>
+                )}
+                <div className="workspace-status">{statusBanner}{notice}</div>
+                <div className="actions mt-4">
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy || !scratchpad.trim()}
+                    onClick={runCheckSteps}
+                  >
+                    {l("Check My Work", "Revisar mi trabajo")} <ArrowRight aria-hidden="true" />
+                  </button>
+                </div>
+              </>
+            )}
+          </section>
+
+          {universalResult && (
+            <UniversalFeedback
+              analysis={universalResult}
+              work={work}
+              busy={busy}
+              onEdit={() => {
+                setSolveWithBoard(false);
+                requestAnimationFrame(() => scratchpadRef.current?.focus());
+              }}
+              onAsk={askUniversalFollowUp}
+              history={tutorHistory}
+              usedPhoto={image.startsWith("data:image/jpeg;base64,")}
+              pendingMessage={pendingFollowUp}
+              notice={<>{statusBanner}{notice}</>}
+            />
+          )}
+        </>
       ) : !work.length ? (
         <>
           <div className="welcome">
@@ -897,19 +1271,6 @@ export default function Workspace() {
                       "Las imágenes guardadas en Biblioteca son portadas privadas",
                     )}
                   </small>
-                  {!canScan && !canTutor && !judge && !session?.signedIn && (
-                    <div className="image-account-notice" role="note">
-                      <p>
-                        {l(
-                          "Create an account to automatically check uploaded images.",
-                          "Crea una cuenta para revisar automáticamente las imágenes subidas.",
-                        )}{" "}
-                        <a href="/classroom">
-                          {l("Create an account", "Crear una cuenta")}
-                        </a>
-                      </p>
-                    </div>
-                  )}
                 </div>
               )}
               <div className="workspace-status">{statusBanner}{notice}</div>
@@ -1094,19 +1455,6 @@ export default function Workspace() {
                     src={image}
                     alt={l("Submitted math", "Trabajo enviado")}
                   />
-                  {!canScan && !canTutor && !judge && (
-                    <div className="image-account-notice" role="note">
-                      <p>
-                        {l(
-                          "This image isn’t being checked — only the typed lines are verified. Create an account to check math directly from uploaded images.",
-                          "Esta imagen no se está revisando; solo se verifican las líneas escritas. Crea una cuenta para revisar matemáticas directamente desde imágenes subidas.",
-                        )}{" "}
-                        <a href="/classroom">
-                          {l("Create an account", "Crear una cuenta")}
-                        </a>
-                      </p>
-                    </div>
-                  )}
                   <div className="actions">
                     {canTutor && !judge && (
                       <button

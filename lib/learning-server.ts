@@ -14,6 +14,40 @@ export function learningConfigured() {
   return configuration() !== null;
 }
 
+export function requestOrigin(request: Request): string {
+  const configured = process.env.APP_ORIGIN?.trim();
+  if (configured) return new URL(configured).origin;
+  const url = new URL(request.url);
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const proto =
+    forwardedProto === "http" || forwardedProto === "https"
+      ? forwardedProto
+      : url.protocol.replace(":", "");
+  const host = request.headers.get("host")?.trim() || url.host;
+  return new URL(`${proto}://${host}`).origin;
+}
+
+export function safeNextPath(
+  raw: string | null | undefined,
+  fallback = "/classroom",
+): string {
+  const value = raw?.trim();
+  if (
+    !value ||
+    value.length > 120 ||
+    !value.startsWith("/") ||
+    value.startsWith("//") ||
+    /[\\\x00-\x1f\x7f]/.test(value)
+  ) {
+    return fallback;
+  }
+  return value;
+}
+
 export async function authClient(request: Request) {
   const config = configuration();
   if (!config) throw new ApiError(503, "Classroom accounts are unavailable.");

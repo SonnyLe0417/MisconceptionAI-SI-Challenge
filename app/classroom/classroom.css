@@ -278,3 +278,55 @@
 @media (max-width: 480px) {
   .classroom-home-heading { align-items: flex-start; }
 }
+.google-auth-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  margin-top: 12px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 15px;
+  cursor: pointer;
+}
+.google-auth-btn:hover:not(:disabled) {
+  background: var(--ground);
+  border-color: var(--blue);
+}
+.google-auth-btn:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+.auth-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 14px 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+.auth-divider::before,
+.auth-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.contrast .google-auth-btn {
+  background: white;
+  color: black;
+  border: 2px solid black;
+}
+.contrast .auth-divider {
+  color: black;
+}
+.contrast .auth-divider::before,
+.contrast .auth-divider::after {
+  background: black;
+}

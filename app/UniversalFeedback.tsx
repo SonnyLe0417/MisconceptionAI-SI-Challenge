@@ -150,6 +150,10 @@ export function UniversalFeedback({
     },
   ];
 
+  const effectiveStatus =
+    analysis.correlation?.status === "unrelated" && analysis.status === "correct"
+      ? "needs-work"
+      : analysis.status;
   const statusMeta = {
     correct: {
       label: l("Looks solid", "Se ve correcto"),
@@ -162,7 +166,10 @@ export function UniversalFeedback({
       Icon: AlertCircle,
     },
     "needs-work": {
-      label: l("Needs a closer look", "Requiere revisión"),
+      label:
+        analysis.correlation?.status === "unrelated"
+          ? l("Unrelated to problem", "No coincide con el problema")
+          : l("Needs a closer look", "Requiere revisión"),
       cls: "warn",
       Icon: HelpCircle,
     },
@@ -171,7 +178,7 @@ export function UniversalFeedback({
       cls: "warn",
       Icon: HelpCircle,
     },
-  }[analysis.status];
+  }[effectiveStatus];
   const StatusIcon = statusMeta.Icon;
 
   function toggleFindingHint(idx: number) {
@@ -209,10 +216,39 @@ export function UniversalFeedback({
             <StatusIcon aria-hidden="true" />
             {statusMeta.label}
           </span>
+          {analysis.correlation?.status === "aligned" && (
+            <span className="correlation-pill--aligned">
+              <Check aria-hidden="true" />
+              {l("Aligned with problem", "Alineado con el problema")}
+            </span>
+          )}
         </div>
         <h2 id="universal-feedback-heading" tabIndex={-1}>
           {l("AI math review", "Revisión matemática con IA")}
         </h2>
+        {analysis.correlation && analysis.correlation.status !== "aligned" && (
+          <div
+            className={`correlation-banner correlation-banner--${
+              analysis.correlation.status === "unrelated" ? "unrelated" : "partial"
+            }`}
+            role="status"
+          >
+            <strong>
+              {analysis.correlation.status === "unrelated"
+                ? l("Your work doesn’t match the uploaded problem", "Tu trabajo no coincide con el problema subido")
+                : l("Your work only partially matches the problem", "Tu trabajo coincide parcialmente con el problema")}
+            </strong>
+            <p>
+              <RichText text={analysis.correlation.reason} />
+            </p>
+            {analysis.correlation.suggestedStartHint && (
+              <p className="correlation-hint">
+                <b>{l("How to start:", "Cómo empezar:")}</b>{" "}
+                <RichText text={analysis.correlation.suggestedStartHint} />
+              </p>
+            )}
+          </div>
+        )}
         <p className="universal-summary">
           <RichText text={analysis.summary} />
         </p>

@@ -28,6 +28,8 @@ import { universalAnalysis } from "../lib/responses";
 import { tokenizeRichText } from "../lib/rich-text";
 import { topics } from "../lib/topics";
 import { WHITEBOARD_LESSONS, type BoardGuide } from "../lib/whiteboard-lessons";
+import { requestOrigin, safeNextPath } from "../lib/learning-server";
+import { detectObviousMismatch, splitNumberedQuestions } from "../lib/correlation";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -510,4 +512,69 @@ test("DemoProvider.inspect allows separate true constant equalities but still fl
 
   const wrong = await demo.inspect(["2+2=4", "2+2=5"]);
   assert.equal(wrong.index, 1);
+});
+
+test("safeNextPath allows local paths and rejects open redirects and control characters", () => {
+  assert.equal(safeNextPath("/classroom"), "/classroom");
+  assert.equal(safeNextPath("/workspace"), "/workspace");
+  assert.equal(safeNextPath("/library"), "/library");
+  assert.equal(safeNextPath("  /library  "), "/library");
+  assert.equal(safeNextPath("//evil.com"), "/classroom");
+  assert.equal(safeNextPath("https://evil.com"), "/classroom");
+  assert.equal(safeNextPath("/foo\\bar"), "/classroom");
+  assert.equal(safeNextPath("/classroom\nLocation: evil"), "/classroom");
+  assert.equal(safeNextPath("/" + "a".repeat(125)), "/classroom");
+  assert.equal(safeNextPath("", "/workspace"), "/workspace");
+  assert.equal(safeNextPath(null, "/workspace"), "/workspace");
+});
+
+test("requestOrigin honors APP_ORIGIN and forwarded proxy headers", () => {
+  withEnv({ APP_ORIGIN: "https://school.example/app" }, () => {
+    const req = new Request("http://localhost:3000/api/learn");
+    assert.equal(requestOrigin(req), "https://school.example");
+  });
+  withEnv({ APP_ORIGIN: undefined }, () => {
+    const req = new Request("http://localhost:3000/api/learn", {
+      headers: {
+        host: "misconception.example",
+        "x-forwarded-proto": "https, http",
+      },
+    });
+    assert.equal(requestOrigin(req), "https://misconception.example");
+    const plain = new Request("http://127.0.0.1:3000/api/learn", {
+      headers: { host: "127.0.0.1:3000" },
+    });
+    assert.equal(requestOrigin(plain), "http://127.0.0.1:3000");
+  });
+});
+
+test("splitNumberedQuestions extracts multiple numbered problems and ignores single prompts", () => {
+  assert.deepEqual(splitNumberedQuestions(["Solve 2x + 3 = 11"]), []);
+  const questions = splitNumberedQuestions([
+    "1. First question: f(3) = 10 and f(8) = 7.",
+    "2. Second question: ants count 2400, 1920, 1536.",
+    "3. Third question: hexagon perimeter pattern.",
+    "4. Fourth question: starts with $115.50 at week 7.",
+  ]);
+  assert.equal(questions.length, 4);
+  assert.equal(questions[0].number, 1);
+  assert.match(questions[0].text, /f\(3\) = 10/);
+  assert.equal(questions[3].number, 4);
+  assert.match(questions[3].text, /115\.50/);
+});
+
+test("detectObviousMismatch flags unrelated arithmetic against word problems without false positives", () => {
+  const wordProblem =
+    "1. First question: geometric sequence with f(3) = 10 and f(8) = 7. Find the common ratio. 2. Second question: 2400 ants, 1920 ants, 1536 ants, ratio 0.8, Figure 0 = 3000.";
+  const unrelated = detectObviousMismatch(wordProblem, ["2 + 2 = 4", "2 + 3 = 5"]);
+  assert.ok(unrelated);
+  assert.equal(unrelated.status, "unrelated");
+
+  const unrelated2 = detectObviousMismatch(wordProblem, ["2+1=3", "2+2=4"]);
+  assert.ok(unrelated2);
+  assert.equal(unrelated2.status, "unrelated");
+
+  assert.equal(detectObviousMismatch(wordProblem, ["f(3) = 10", "f(8) = 7"]), null);
+  assert.equal(detectObviousMismatch(wordProblem, ["2400 - 1920 = 480"]), null);
+  assert.equal(detectObviousMismatch("Compute 2 + 3", ["2 + 3 = 5"]), null);
 });

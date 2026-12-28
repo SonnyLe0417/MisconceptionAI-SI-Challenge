@@ -5,6 +5,11 @@ const line = z.string().max(1200);
 const skill = z.int().min(0).max(16);
 const fraction = z.number().min(0).max(1);
 const count = z.int().nonnegative();
+export const correlationSchema = z.object({
+  status: z.enum(["aligned", "partially_aligned", "unrelated"]),
+  reason: z.string().trim().min(1).max(600),
+  suggestedStartHint: z.string().trim().min(1).max(320).optional(),
+});
 export const universalFinding = z.object({
   line: z.int().min(0).max(19).optional(),
   label: z.string().min(1).max(140),
@@ -22,6 +27,7 @@ export const universalAnalysis = z.object({
   hints: z.array(z.string().min(1).max(500)).min(1).max(3),
   nextStepPrompt: z.string().min(1).max(500),
   relatedPractice: z.string().min(1).max(500).optional(),
+  correlation: correlationSchema.optional(),
   lessonSteps: z
     .array(
       z.object({
@@ -82,7 +88,19 @@ export const responses = {
     topic: z.string().max(140).optional(),
     kind: z.enum(["steps", "problem"]).optional(),
   }),
+  transcribe: z.object({
+    lines: z
+      .array(z.object({ latex: line, confidence: fraction.optional() }))
+      .max(20),
+    topic: z.string().max(140).optional(),
+    kind: z.enum(["steps", "problem"]).optional(),
+    questions: z
+      .array(z.object({ number: z.int().min(1).max(50), text: z.string().max(2400) }))
+      .max(20),
+    demoFallback: z.boolean().optional(),
+  }),
   tutor: universalAnalysis,
+  "check-steps": universalAnalysis,
   "tutor-followup": universalFollowUp,
   diagnose: z.object({
     match: z

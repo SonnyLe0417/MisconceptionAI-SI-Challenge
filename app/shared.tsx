@@ -27,6 +27,14 @@ import type { z } from "zod";
 type Responses = {
   evaluate: Report;
   scan: { lines: { latex: string; confidence?: number }[]; topic?: string; kind?: "steps" | "problem" };
+  transcribe: {
+    lines: { latex: string; confidence?: number }[];
+    topic?: string;
+    kind?: "steps" | "problem";
+    questions: { number: number; text: string }[];
+    demoFallback?: boolean;
+  };
+  "check-steps": z.infer<typeof universalAnalysis>;
   diagnose: {
     match?: Match;
     uncertain: boolean;
@@ -319,6 +327,8 @@ export function useApi() {
   const messages: Record<string, string[]> = {
     evaluate: ["Testing sample work…", "Checking classifications…"],
     scan: ["Reading your photo…", "Organizing equations & questions…"],
+    transcribe: ["Reading your photo…", "Extracting the problem statement…", "Checking for numbered questions…"],
+    "check-steps": ["Checking problem correlation…", "Reviewing your steps…", "Writing guided feedback…"],
     diagnose: [
       "Checking Step 1…",
       "Comparing steps…",
@@ -352,7 +362,7 @@ export function useApi() {
     onError?: (status: number, message: string) => boolean,
   ) {
     const writes =
-      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "tutor-followup";
+      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "check-steps" || path === "tutor-followup";
     if (writes && activeSubmission.current !== null) return;
     const version = ++latest.current;
     if (writes) activeSubmission.current = version;
@@ -369,7 +379,7 @@ export function useApi() {
         signal: AbortSignal.any([
           controller.signal,
           AbortSignal.timeout(
-            path === "diagnose" ? 40000 : path === "scan" || path === "tutor" || path === "tutor-followup" ? 32000 : 25000,
+            path === "diagnose" ? 40000 : path === "scan" || path === "transcribe" || path === "tutor" || path === "check-steps" || path === "tutor-followup" ? 32000 : 25000,
           ),
         ]),
         headers: { "Content-Type": "application/json" },
@@ -441,6 +451,8 @@ export function useApi() {
                   {
                     evaluate: "Evaluando casos…",
                     scan: "Leyendo la foto…",
+                    transcribe: "Leyendo y transcribiendo el problema…",
+                    "check-steps": "Comprobando si tus pasos coinciden con el problema…",
                     diagnose: [
                       "Verificando los pasos…",
                       "Comparando los pasos…",
