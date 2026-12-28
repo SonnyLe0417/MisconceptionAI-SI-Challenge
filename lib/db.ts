@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiError, type Member } from "./access";
 import { skills } from "./taxonomy";
 import { seed } from "./seed";
+import type { SampleEvent } from "./tourEvent";
 
 export const UNCLASSIFIED = -2;
 const hosted = Boolean(
@@ -160,7 +161,7 @@ const row = z.object({
 export async function analytics(
   code: string,
   walkthrough = false,
-  event?: { skill: number; resolved: boolean } | null,
+  event?: SampleEvent | null,
 ) {
   const days = Array.from({ length: 14 }, (_, i) =>
     new Date(Date.now() - (13 - i) * 86400000).toISOString().slice(0, 10),
@@ -193,6 +194,7 @@ export async function analytics(
   const count = (rs: typeof rows) => rs.reduce((s, r) => s + r.total, 0);
   const total = count(week),
     errors = week.filter((r) => r.skill >= 0);
+  const classified = count(errors);
   const rank = skills
     .map(([name], skill) => {
       const n = count(week.filter((r) => r.skill === skill));
@@ -202,6 +204,7 @@ export async function analytics(
     .sort((a, b) => b.n - a.n);
   const trend = days.map((day) => {
     const rs = rows.filter((r) => r.day === day);
+    const daily = count(rs);
     return {
       day: day.slice(5),
       ...Object.fromEntries(
@@ -209,23 +212,18 @@ export async function analytics(
           .slice(0, 3)
           .map((r) => [
             r.name,
-            Math.round(
-              (100 * count(rs.filter((x) => x.skill === r.skill))) /
-                (count(rs) || 1),
-            ),
+            daily ? Math.round((100 * count(rs.filter((x) => x.skill === r.skill))) / daily) : null,
           ]),
       ),
     };
   });
   return {
-    sampleEvent: walkthrough ? event : null,
+    sampleEvent: walkthrough ? event ?? null : null,
     temporary: demo,
     unclassified: count(week.filter((r) => r.skill === UNCLASSIFIED)),
     total,
     rank,
     trend,
-    rate: Math.round(
-      (count(errors.filter((r) => r.resolved)) * 100) / (count(errors) || 1),
-    ),
+    rate: classified ? Math.round((count(errors.filter((r) => r.resolved)) * 100) / classified) : null,
   };
 }

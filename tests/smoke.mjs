@@ -27,9 +27,11 @@ try {
   const dialog = page.getByRole("dialog", { name: "Classroom account" });
   await signIn.waitFor({ state: "hidden" });
   assert.equal(await page.getByRole("button", { name: "Create account" }).count(), 0);
+  const workspaceAccount = page.waitForResponse("**/api/learn");
   await page.getByRole("link", { name: "Try the worksheet checker" }).click();
   await page.waitForURL(base + "/workspace");
   await page.locator(".drop").waitFor();
+  await workspaceAccount;
 
   await page.route("**/api/learn", (route) => route.fulfill({ status: 503, json: { error: "Unavailable" } }), { times: 1 });
   await page.goto(base);

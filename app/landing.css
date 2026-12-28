@@ -460,3 +460,39 @@ body:has(.landing-main), .site-header--home {
     border-top: 1px solid var(--line);
   }
 }
+.landing-hint[data-found="true"] {
+  background: #e6f2e8;
+  border-color: var(--blue);
+}
+.spot-choices { display: flex; flex-wrap: wrap; gap: 8px; }
+.landing-hint .spot-choices button {
+  min-width: 48px;
+  min-height: 44px;
+  padding: 6px 12px;
+  font-size: 1.08rem;
+  background: var(--surface);
+}
+.spot-choices button[aria-pressed="true"],
+.spot-choices button[aria-pressed="true"]:hover {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: white;
+}
+.spot-choices button:last-child:not([aria-pressed]) {
+  background: transparent;
+  border: 0;
+  margin-inline-start: auto;
+  padding-inline: 4px;
+  min-width: 40px;
+}
+.spot-next {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  font-weight: 650;
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.contrast .landing-hint[data-found="true"] { background: white; }

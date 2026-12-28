@@ -1,4 +1,5 @@
 "use client";
+import type { Match } from "../lib/classifier";
 import { useState, useEffect, createContext, useContext, useRef } from "react";
 import {
   ScanLine,
@@ -26,11 +27,7 @@ type Responses = {
   evaluate: Report;
   scan: { lines: { latex: string; confidence?: number }[] };
   diagnose: {
-    match?: {
-      similarity: number;
-      uncertain: boolean;
-      source?: "operation" | "similarity";
-    };
+    match?: Match;
     uncertain: boolean;
     taxonomyId: string;
     passed: boolean;
@@ -74,6 +71,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     dark(read("contrast") === "1");
     zoom(read("large") === "1");
     tour(isJudge());
+    if (isJudge()) {
+      setReady(true);
+      return;
+    }
     fetch("/api/classroom/session", {
       cache: "no-store",
       signal: AbortSignal.timeout(5000),
@@ -91,7 +92,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const code = judge ? "DEMO" : (session.member?.room ?? "DEMO");
   const studentLibrary = !judge && account?.signedIn && account.profile?.role === "student" && !account.profile.deleting;
   const navigation = [
-    { label: l("Workspace", "Espacio de trabajo"), Icon: ScanLine, href: "/workspace" },
+    { label: l("Workspace", "Espacio de trabajo"), Icon: ScanLine, href: judge ? "/workspace?judge=1" : "/workspace" },
     { label: l("Classroom", "Clase"), Icon: ChartNoAxesColumn, href: judge ? "/teacher?judge=1" : "/classroom" },
     ...(studentLibrary ? [{ label: l("Library", "Biblioteca"), Icon: LibraryBig, href: "/library" }] : []),
     { label: l("Impact", "Impacto"), Icon: ShieldCheck, href: "/impact" },
@@ -157,7 +158,7 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <nav id="main-navigation" aria-label={l("Main", "Principal")} data-open={navigationOpen}>
               {navigation.map(
                 ({ label, Icon, href }) => {
-                  const active = path === href || href === "/library" && path.startsWith("/library/") ||
+                  const active = path === href.split("?")[0] || href === "/library" && path.startsWith("/library/") ||
                     ((href === "/classroom" || judge && href.startsWith("/teacher")) && path === "/teacher");
                   return (
                     <a
@@ -174,16 +175,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </nav>
             <div className="profile-header-tools">
-            {path !== "/" && path !== "/profile" && path !== "/settings" && !session.accounts && <div className="room-switcher relative">
+            {path !== "/" && path !== "/profile" && path !== "/settings" && !judge && !session.accounts && <div className="room-switcher relative">
               <button
                 className="room"
                 title={code === "DEMO" ? l("Demo class", "Clase demo") : l("Class ", "Clase ") + code}
                 aria-expanded={open}
-                disabled={judge}
                 onClick={() => toggle(!open)}
               >
                 <Users />
-                <span title={judge ? "DEMO" : code}>
+                <span title={code}>
                   {code === "DEMO"
                     ? l("Demo class", "Clase demo")
                     : l("Class ", "Clase ") + code}

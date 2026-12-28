@@ -1,0 +1,28 @@
+.browse-topics { width:100%; justify-content:flex-start; gap:10px; background:var(--raised); border:1px solid var(--line); margin-top:14px; }
+.browse-topics svg:last-child { margin-inline-start:auto; }
+.topic-picker { margin:auto; background:var(--surface); color:var(--ink); width:min(710px, calc(100vw - 30px)); max-height:calc(100dvh - 40px); padding:clamp(16px,3vw,32px); border:1px solid var(--line-strong); border-radius:18px; box-shadow:0 30px 70px #163b2928; overscroll-behavior:contain; }
+.topic-picker::backdrop { background:#10221985; }
+body:has(.topic-picker[open]) { overflow:hidden; }
+.topic-header,.topic-search,.topic-search label { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.topic-picker .topic-header h2 { font: 500 clamp(26px,4vw,36px)/1.1 var(--display-font); margin:0; }
+.topic-header button { padding:8px 11px; }
+.topic-picker>p { margin:12px 0 18px; color:var(--muted); }
+.topic-search label { flex:1; position:relative; min-width:0; }
+.topic-search label svg { width:20px; position:absolute; left:12px; color:var(--muted); }
+.topic-search label input { width:100%; padding-left:42px; min-width:0; }
+.topic-picker h3 { font-weight:650; margin:22px 0 8px; font-size:1rem; }
+.topic-options { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+.topic-options button { background:var(--ground); justify-content:space-between; white-space:normal; text-align:start; font-size:.94em; border:1px solid var(--line); }
+.topic-options button:hover { background:var(--raised); }
+.topic-options svg { flex-shrink:0; }
+.first-guess { margin:18px 0 0; padding:15px; background:var(--ground); border:1px solid var(--line); border-radius:12px; }
+.first-guess p { font-size:.93em; margin:4px 0 0; }
+.first-guess div { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; }
+.first-guess button { font-size:.9em; padding:8px 12px; }
+.first-guess button[aria-pressed=true] { color:var(--surface); background:var(--blue); border-color:var(--blue); }
+.contrast .first-guess button[aria-pressed=true] { outline:3px solid currentColor; }
+@media(max-width:590px){
+  .topic-options { grid-template-columns: 100%; }
+  .topic-search { align-items:stretch; flex-direction:column; }
+  .first-guess button { flex-grow:1; }
+}

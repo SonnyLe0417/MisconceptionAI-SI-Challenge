@@ -31,6 +31,9 @@ try {
   });
   assert.equal(await step(3).inputValue(), "3y=22");
   await click("Check steps");
+  await click("Go to step 2 feedback");
+  const feedback = p.getByRole("heading", { name: "Step 2 feedback" });
+  assert.ok(await feedback.evaluate(heading => document.activeElement === heading));
   await p.getByLabel("Fix Step 2", { exact: true }).fill("3y+6=24");
   await click("Check fix");
   await p.getByText("Corrected", { exact: true }).waitFor();

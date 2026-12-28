@@ -1,34 +1,40 @@
 "use client";
+import type { Match } from "../lib/classifier";
 import type { ReactNode } from "react";
 import { usePathname } from "next/navigation";
 import { X, ShieldCheck } from "lucide-react";
 import { useLanguage } from "./locale";
 import { MathLine } from "./MathRenderer";
-import { samples, skills } from "../lib/taxonomy";
+import { skills } from "../lib/taxonomy";
 export function Tour({
   step,
   children,
   done = false,
+  outcome = "review",
 }: {
   step: number;
   children?: ReactNode;
   done?: boolean;
+  outcome?: "valid" | "corrected" | "review";
 }) {
   const { l } = useLanguage(),
     path = usePathname();
   const titles = [
-    l("Scan sample work", "Escanea una muestra"),
-    l("Inspect the first misstep", "Revisa el primer error"),
+    l("Review sample work", "Revisa una muestra"),
+    outcome === "valid" ? l("The steps agree", "Los pasos coinciden") :
+      outcome === "corrected" ? l("Test the same idea again", "Vuelve a probar la misma idea") :
+        l("Inspect the first misstep", "Revisa el primer error"),
     l("Plan a class warm-up", "Prepara una actividad"),
   ];
   const notes = [
     l(
-      "The sample is ready. Compare the handwriting with the editable lines.",
-      "Compara la muestra con la transcripción editable.",
+      "Compare the handwriting with the prepared transcription, then check the steps.",
+      "Compara la escritura con la transcripción preparada y revisa los pasos.",
     ),
-    l(
-      "Only the first error is flagged. Explore the hints and the diagnosis below.",
-      "Solo se marca el primer error. Explora el diagnóstico y las pistas.",
+    outcome === "valid" ? l("Can you justify each step? Edit the work to test another path.", "¿Puedes justificar cada paso? Edita el trabajo para explorar otro camino.") :
+    outcome === "corrected" ? l("Try a related problem when available, then see what a teacher could use tomorrow.", "Prueba un ejercicio relacionado si está disponible y mira cómo usaría el informe un docente.") : l(
+      "Check the first change that breaks the math. Use a hint, then try a correction.",
+      "Revisa el primer cambio que rompe la equivalencia. Usa una pista e intenta corregirlo.",
     ),
     done
       ? l(
@@ -71,7 +77,7 @@ export function Tour({
 export type Extracted = { latex: string; confidence?: number };
 export function Explain({
   match,
-  sample,
+  prepared,
   work,
   scan,
   skill,
@@ -81,12 +87,8 @@ export function Explain({
   passed,
   uncertain,
 }: {
-  match?: {
-    similarity: number;
-    uncertain: boolean;
-    source?: "operation" | "similarity";
-  };
-  sample: number;
+  match?: Match;
+  prepared?: string[];
   work: string[];
   scan: (Extracted | null)[];
   skill: number;
@@ -97,6 +99,14 @@ export function Explain({
   uncertain: boolean;
 }) {
   const { l, tr } = useLanguage();
+  const explanations = {
+    agrees: l("The trained model independently picked the same pattern.", "El modelo entrenado también eligió ese patrón de forma independiente."),
+    different: l("The model preferred a different pattern. The question follows the visible operation. Ask a teacher if that explanation feels off.", "El modelo prefirió otro patrón. La pregunta sigue la operación visible. Consulta a tu docente si la explicación no te convence."),
+    unclear: l("The model could not pick a clear pattern.", "El modelo no encontró un patrón claro."),
+    untrained: l("This topic is outside the six labels the model learned. The question comes from the math rule.", "Este tema queda fuera de las seis categorías aprendidas. La pregunta se basa en la regla matemática."),
+    multiple: l("More than one rule fits the change. A general question leaves room for your explanation.", "Varias reglas explican el cambio. Una pregunta general te permite explicar tus motivos."),
+    unverified: l("The closest example lacks matching mathematical evidence. No category was assigned.", "El ejemplo más cercano no tiene evidencia matemática suficiente. No se asignó una categoría."),
+  };
   return (
     <details className="explain">
       <summary>
@@ -127,34 +137,26 @@ export function Explain({
       {match && (
         <div className="modelNote">
           <b>
-            {match.uncertain
+            {uncertain
               ? l("No reliable category", "Sin categoría fiable")
               : l("Closest pattern · ", "Patrón más cercano · ") +
                 tr(skills[skill][0])}
           </b>
           <p>
             {l(
-              "The classifier checks mathematical patterns in adjacent lines and compares less explicit changes with synthetic examples.",
-              "El clasificador revisa patrones matemáticos entre líneas y compara cambios menos claros con ejemplos sintéticos.",
+              "The checker looks for a single operation that explains the change. A model compares other changes with synthetic examples. Similarity alone cannot assign a skill.",
+              "El verificador busca una operación que explique el cambio. Un modelo compara otros cambios con ejemplos sintéticos. La semejanza por sí sola no permite asignar una habilidad.",
             )}
           </p>
-          <p>
-            {match.source === "operation" ? (
-              l(
+          {match.source === "operation" && <p>{l(
                 "Matched a mathematical operation.",
                 "Coincidió con una operación matemática.",
-              )
-            ) : (
-              <>
-                {l("Top similarity", "Similitud máxima")} · {match.similarity}
-                /100.{" "}
-                {l(
-                  "This score describes resemblance.",
-                  "Este puntaje describe el parecido.",
-                )}
-              </>
-            )}
-          </p>
+              )}</p>}
+          {match.comparison && <p>{explanations[match.comparison]}</p>}
+          {match.comparison !== "untrained" && <small>
+            {l("Top similarity", "Similitud máxima")} · {match.similarity}/100.{" "}
+            {l("This measures resemblance to training patterns. It cannot tell us what you were thinking.", "Esto mide la semejanza con patrones de entrenamiento. No puede saber qué pensabas.")}
+          </small>}
           <a href="/impact#evidence" target="_blank" rel="noreferrer">
             {l("See model tests ↗", "Ver las pruebas ↗")}
           </a>
@@ -165,10 +167,10 @@ export function Explain({
         <div key={i} className="evidence">
           <code>{latex}</code>
           <small>
-            {sample >= 0 && samples[sample][i + 2] === latex
+            {prepared?.[i] === latex
               ? l(
-                  "100% reference match · prepared sample",
-                  "100 % de coincidencia · muestra preparada",
+                  "Matches the prepared transcription",
+                  "Coincide con la transcripción preparada",
                 )
               : scan[i] && scan[i].latex !== latex
                 ? l("Edited after handwriting scan", "Editado después del escaneo")
@@ -190,8 +192,8 @@ export function Explain({
         <b className="safety">
           <ShieldCheck />
           {l(
-            "Passed: 0 final answers leaked",
-            "Control superado: ninguna respuesta final revelada",
+            "Feedback passed the wording check",
+            "La redacción de las pistas pasó la revisión",
           )}
         </b>
       )}

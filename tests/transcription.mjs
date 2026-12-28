@@ -54,6 +54,13 @@ try {
   assert.ok(await review(manual).isDisabled());
   await pasteLines(manual, missingSigns);
   assert.equal(await step(manual, 4).inputValue(), "x=3");
+  const originalPhoto = await manual.getByRole("img", { name: "Submitted math" }).getAttribute("src");
+  await manual.getByRole("button", { name: "Rotate", exact: true }).click();
+  await manual.getByRole("button", { name: "Rotate", exact: true }).waitFor();
+  await manual.waitForFunction(previous => document.querySelector('img[alt="Submitted math"]')?.getAttribute("src") !== previous, originalPhoto);
+  for (const [index, line] of missingSigns.entries()) {
+    assert.equal(await step(manual, index + 1).inputValue(), line);
+  }
   assert.equal(await manual.getByRole("button", { name: "Check steps", exact: true }).count(), 0);
   assert.equal(await manual.getByRole("button", { name: "Save to Library" }).count(), 0);
   assert.ok(await manual.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

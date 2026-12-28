@@ -1,3 +1,4 @@
+import { equationSides } from "./notation";
 import {
   equationSignature,
   equalRational,
@@ -17,7 +18,7 @@ export const clean = (s: string) =>
     .replace(/(\d|\)|x)(?=x|\()/g, "$1*");
 export const close = (a: number, b: number) => Math.abs(a - b) < 1e-8;
 export function signature(line: string) {
-  const sides = line.split("=");
+  const sides = equationSides(line);
   if (sides.length > 2) throw new MathInputError();
   return equationSignature(
     parseExpression(sides[0]),

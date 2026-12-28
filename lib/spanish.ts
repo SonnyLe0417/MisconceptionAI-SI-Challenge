@@ -108,8 +108,8 @@ export const spanish = [
     "Área y perímetro",
     "¿Mides el interior o el borde?",
     "Fíjate en las unidades.",
-    "Dibuja filas de baldosas.",
-    "¿Cuántas caben en cada fila?",
+    "Dibuja el contorno y sombrea el interior.",
+    "¿Necesitas longitudes del borde o baldosas para cubrir la figura?",
   ],
   [
     "Revisión aritmética",

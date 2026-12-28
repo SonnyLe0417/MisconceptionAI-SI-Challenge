@@ -1,7 +1,8 @@
 import { evaluate } from "../../../lib/evaluation";
+import { sampleEvent } from "../../../lib/tourEvent";
 import { checkGuidance } from "../../../lib/safety";
 import { z } from "zod";
-import { DemoProvider, guard, provider } from "../../../lib/provider";
+import { DemoProvider, provider } from "../../../lib/provider";
 import { skills } from "../../../lib/taxonomy";
 import {
   record,
@@ -93,16 +94,7 @@ export async function POST(req: Request) {
     } = input(
       z
         .object({
-          event: z
-            .object({
-              skill: z
-                .int()
-                .min(0)
-                .max(skills.length - 1),
-              resolved: z.boolean(),
-            })
-            .nullish()
-            .catch(null),
+          event: sampleEvent.nullish().catch(null),
           judge: z.boolean().default(false),
           classCode,
         })
@@ -134,11 +126,7 @@ export async function POST(req: Request) {
       case "diagnose": {
         const data = input(z.strictObject({ work }), body);
         if (member) await reserveAi(member, 1, Date.now(), connected);
-        const inspected = await engine.inspect(data.work);
-        const operationEvidence = "match" in inspected && inspected.match?.source === "operation";
-        const result = !judge && inspected.index >= 0 && !inspected.uncertain && !operationEvidence
-          ? { ...inspected, uncertain: true, skill: 16, ...guard(16) }
-          : inspected;
+        const result = await engine.inspect(data.work);
         const prefix =
           result.index < 0 ? data.work : data.work.slice(0, result.index + 1);
         const day = new Date().toISOString().slice(0, 10);

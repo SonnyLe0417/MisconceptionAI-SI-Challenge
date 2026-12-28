@@ -1,12 +1,58 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, ChevronDown, FileText, GraduationCap, X } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, FileText, GraduationCap, RotateCcw, X } from "lucide-react";
 import { AccountForm } from "./classroom/Account";
 import { useAccount } from "./AccountState";
 import { useLanguage } from "./locale";
 import "./classroom/classroom.css";
 import "./landing.css";
+
+function QuickCheck() {
+  const { l } = useLanguage();
+  const [choice, select] = useState("");
+  const success = choice === "3";
+  const choices = ["2x", "3", "14"];
+  return (
+    <figure className="landing-example">
+      <figcaption><FileText aria-hidden="true" /> {l("Try the example", "Prueba el ejemplo")}</figcaption>
+      <div className="landing-sheet">
+        <strong className="landing-sheet-title">{l("The distributive property", "La propiedad distributiva")}</strong>
+        <ol className="landing-steps" role="list">
+          <li>
+            <span className="landing-step-number" aria-hidden="true">1</span>
+            <span className="landing-equation">2(x + 3) = 14</span>
+            <small>{l("Starting equation", "Ecuación inicial")}</small>
+          </li>
+          <li className="landing-misstep">
+            <span className="landing-step-number" aria-hidden="true">2</span>
+            <span className="landing-equation">2x + {success ? <mark>3</mark> : "3"} = 14</span>
+            <small>{l("First mistake", "Primer error")}</small>
+          </li>
+        </ol>
+        <div className="landing-hint" data-found={success}>
+          <strong id="spot-question">{l("Which part missed the outside factor?", "¿Qué parte se quedó sin el factor externo?")}</strong>
+          <div role="group" aria-labelledby="spot-question" className="spot-choices">
+            {choices.map(part => <button type="button" key={part} aria-pressed={choice === part}
+              onClick={() => select(part)}>{part}</button>)}
+            {choice && <button type="button" onClick={() => select("")} aria-label={l("Reset example", "Reiniciar ejemplo")}>
+              <RotateCcw aria-hidden="true" />
+            </button>}
+          </div>
+          <p aria-live="polite">
+            {success ? l("You found the missed term. How would you rewrite the whole line?", "Encontraste el término. ¿Cómo reescribirías toda la línea?") :
+              choice === "2x" ? l("The x already has a factor of 2. What else was in the group?", "La x ya tiene un factor de 2. ¿Qué más había en el grupo?") :
+              choice === "14" ? l("Look inside the parentheses on the left. Which term stayed unchanged?", "Mira dentro del paréntesis de la izquierda. ¿Qué término quedó igual?") :
+              l("Choose a part of step 2 to check your thinking.", "Elige una parte del paso 2 para comprobar tu idea.")}
+          </p>
+          {success && <a className="spot-next" href="/workspace?judge=1">
+            {l("Try your correction", "Prueba tu corrección")} <ArrowRight aria-hidden="true" />
+          </a>}
+        </div>
+      </div>
+    </figure>
+  );
+}
 
 export default function Landing() {
   const { l } = useLanguage();
@@ -51,9 +97,12 @@ export default function Landing() {
           <a className="primary" href="/workspace">
             {l("Try the worksheet checker", "Probar el verificador")} <ArrowRight aria-hidden="true" />
           </a>
+          <a className="landing-secondary" href="/?judge=1">
+            {l("Judge Demo Mode", "Demo para jueces")}
+          </a>
           {session?.signedIn ? <a className="landing-secondary" href="/classroom">
             {l("Open Classroom", "Abrir clase")}
-          </a> : session?.configured !== false &&
+          </a> : (session?.configured || sessionError || mode === "signin") &&
             <button type="button" className="landing-secondary" aria-haspopup="dialog" onClick={() => setMode("signin")}>
               {l("Sign in", "Iniciar sesión")}
             </button>
@@ -61,30 +110,7 @@ export default function Landing() {
         </div>
       </div>
 
-      <figure className="landing-example">
-        <figcaption><FileText aria-hidden="true" /> {l("Example worksheet", "Ejemplo de trabajo")}</figcaption>
-        <div className="landing-sheet">
-          <strong className="landing-sheet-title">{l("The distributive property", "La propiedad distributiva")}</strong>
-          <ol className="landing-steps" role="list">
-            <li>
-              <span className="landing-step-number" aria-hidden="true">1</span>
-              <span className="landing-equation">2(x + 3) = 14</span>
-              <small>{l("Starting equation", "Ecuación inicial")}</small>
-            </li>
-            <li className="landing-misstep">
-              <span className="landing-step-number" aria-hidden="true">2</span>
-              <span className="landing-equation">2x + <mark>3</mark> = 14</span>
-              <small>{l("First mistake", "Primer error")}</small>
-            </li>
-          </ol>
-          <div className="landing-hint">
-            <small>{l("Hint", "Pista")}</small>
-            <div><strong>{l("Incomplete distribution", "Distribución incompleta")}</strong>
-              <p>{l("The 2 was applied only to x. What is 2 times 3?", "El 2 solo se aplicó a x. ¿Cuánto es 2 por 3?")}</p>
-            </div>
-          </div>
-        </div>
-      </figure>
+      <QuickCheck />
     </section>
 
     <section className="landing-roles" aria-label={l("Who it’s for", "Para quién es")}>

@@ -9,7 +9,6 @@ import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
 const out = resolve(process.env.QA_OUTPUT || "output/remediation");
-const browserPath = resolve("node_modules/.audit-browser");
 await mkdir(out, { recursive: true });
 const base = "http://127.0.0.1:3281",
   remote = "http://127.0.0.1:3282";
@@ -33,18 +32,20 @@ const env = {
   ...process.env,
   NEXT_TELEMETRY_DISABLED: "1",
   DATABASE_URL: process.env.QA_DB_URL || "file:./qa-remediation.db",
-  PLAYWRIGHT_BROWSERS_PATH: browserPath,
   CLASSROOM_MEMBERS_JSON: JSON.stringify(registry),
   CLASSROOM_SESSION_SECRET: randomBytes(32).toString("base64url"),
 };
+delete env.VERCEL;
+// Empty values prevent Next from reloading real service credentials from .env.
 for (const name of [
-  "VERCEL",
   "SUPABASE_URL",
   "SUPABASE_SECRET_KEY",
+  "SUPABASE_PUBLISHABLE_KEY",
+  "OPENAI_API_KEY",
   "AI_BASE_URL",
   "AI_API_KEY",
 ])
-  delete env[name];
+  env[name] = "";
 const hosts = [];
 const work = ["4(x+6)=40", "4x+6=40"];
 function child(args, overrides = {}) {
@@ -264,16 +265,7 @@ try {
       assert.deepEqual((await summary()).body, old);
     },
   );
-  const chromiumOptions = process.env.PLAYWRIGHT_BROWSERS_PATH
-    ? {}
-    : {
-        executablePath: resolve(
-          browserPath,
-          "chromium_headless_shell-1260/chrome-headless-shell-win64/chrome-headless-shell.exe",
-        ),
-      };
   browser = await chromium.launch({
-    ...chromiumOptions,
     args: [
       "--use-fake-ui-for-media-stream",
       "--use-fake-device-for-media-stream",

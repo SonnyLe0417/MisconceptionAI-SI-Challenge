@@ -914,13 +914,17 @@ summary {
 .skip {
   position: fixed;
   left: 10px;
-  top: -120px;
+  top: 0;
+  transform: translateY(-150%);
   padding: 14px;
   background: white;
   z-index: 90;
 }
+.skip:not(:focus) {
+  clip-path: inset(50%);
+}
 .skip:focus {
-  top: 5px;
+  transform: translateY(5px);
 }
 .utilities {
   background: #f4f6fc;
@@ -991,6 +995,7 @@ summary {
   font-size: 13px;
 }
 .tourActions a:not(.primary),
+.tour-report,
 .actions a:not(.primary) {
   color: var(--blue);
   font-weight: 500;
@@ -1901,3 +1906,19 @@ button.pathLine[aria-pressed="true"] {
     padding: 16px;
   }
 }
+
+.sample-journey {
+  margin-block: 20px;
+  border-inline-start: 4px solid var(--blue);
+}
+.sample-journey h2 { font-size: 1.25rem; }
+.sample-journey dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 205px), 1fr));
+  gap: 12px;
+  padding-block: 14px;
+}
+.sample-journey dl > div { background: var(--raised); border-radius: 10px; padding: 12px 16px; }
+.sample-journey dt { font-size: .85rem; color: var(--muted); }
+.sample-journey dd { font-weight: 650; color: var(--blue); margin-top: 4px; }
+.sample-journey small { display: block; margin-top: 8px; }

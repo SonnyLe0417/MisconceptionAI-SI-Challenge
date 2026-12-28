@@ -1,3 +1,4 @@
+import { equationSides, namedOperation, proportion } from "./notation";
 import { equivalentSignatures, signature } from "./math";
 import {
   affine,
@@ -19,7 +20,7 @@ function compare(previous: Signature | undefined, current: Signature): typeof st
 }
 
 export function splitStep(line: string) {
-  const sides = line.split("=");
+  const sides = equationSides(line);
   if (sides.length > 2) throw new MathInputError();
   return sides.map(parseExpression);
 }
@@ -153,6 +154,7 @@ export function verifyCorrection(work: string[], fix: string): boolean {
     const previous = previousTrees.map(progressKey);
     if (previous.length === 2) {
       if (repaired.length !== 2) return false;
+      if (proportion(repair.before) && !proportion(repair.line) && repaired.every((key, i) => key === previous[i])) return true;
       const workLeft = (trees: Expr[]) =>
         trees.reduce((sum, tree) => sum + equationWork(tree), 0);
       return (
@@ -162,6 +164,7 @@ export function verifyCorrection(work: string[], fix: string): boolean {
           balancedProgress(previousTrees, fixedTrees))
       );
     }
+    if (namedOperation(repair.before) && !namedOperation(repair.current)) return true;
     return previous[0] !== progressKey(parseExpression(repair.current));
   } catch {
     return false;

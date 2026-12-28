@@ -3,6 +3,11 @@ export const samples = [
   ["Adding fractions", "Fractions", "1/2 + 1/3", "2/5"],
   ["Negative signs", "Integers", "7 − (−4) + 2", "7 − 4 + 2", "3 + 2"],
 ];
+export const tourSamples = [
+  ...samples,
+  ["Unclear cause", "Algebra", "5y + 7 = 27", "5y = 19"],
+  ["Valid work", "Algebra", "2(m + 4) = 24", "2m + 8 = 24"],
+];
 export const skills = [
   [
     "Incomplete Distribution",
@@ -113,8 +118,8 @@ export const skills = [
     "Area and Perimeter",
     "Are you measuring the inside or the boundary?",
     "Consider the units.",
-    "Draw rows of tiles.",
-    "How many tiles fit in each row?",
+    "Sketch the outline, then shade the inside.",
+    "Do you need lengths along the edge or tiles covering the shape?",
   ],
   [
     "Arithmetic Check",

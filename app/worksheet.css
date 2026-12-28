@@ -67,6 +67,12 @@
 .worksheet-tutor-form button, .worksheet-tutor > button { justify-self: start; }
 .worksheet-follow-up { margin-block: 12px; }
 .worksheet-follow-up h4 { margin: 0 0 8px; font-weight: 700; }
+.worksheet-feedback-heading { scroll-margin-top: 16px; }
+.worksheet-mastery { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.worksheet-mastery label { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; align-items: center; }
+.worksheet-mastery label span { grid-column: 1 / -1; font-weight: 600; }
+.worksheet-mastery meter { inline-size: 100%; }
+.worksheet-mastery p { color: var(--muted); margin-top: 6px; }
 
 @media (min-width: 801px) {
   .worksheet-photo { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
@@ -83,4 +89,44 @@
     border-top: 1px solid var(--line);
   }
   .worksheet-photo:has(.worksheet-feedback) .worksheet-review-actions { position: static; }
+}
+
+.analysis-heading, .repaired-step { scroll-margin-block: 20px; }
+.analysis-heading:focus, .repaired-step:focus, .worksheet-feedback-heading:focus { outline-offset: 5px; }
+.worksheet-feedback-heading { margin-bottom: 16px; }
+.feedback-columns { display: grid; gap: 16px 28px; align-items: start; grid-template-columns: minmax(0, 1fr); }
+.feedback-columns > div { min-width: 0; }
+.feedback-columns .visual-hint { margin: 0; }
+.feedback-columns .worksheet-evidence { margin-bottom: 10px; }
+.feedback-cause { margin-block: 8px; }
+.feedback-cause strong { color: var(--mark); }
+.feedback-question { margin-block: 16px; font-weight: 600; line-height: 1.32; font-size: clamp(1.1rem, 2vw, 1.35rem); }
+.hint-line { padding: 6px 0 6px 12px; border-inline-start: 3px solid var(--line-strong); margin-bottom: 10px; }
+.correction-form { display: flex; gap: 10px; margin-top: 18px; flex-wrap: wrap; }
+.correction-form input { width: auto; flex: 1 1 10rem; min-width: 0; }
+.correction-form button { flex: 0 0 auto; }
+.tour-report { gap: 6px; margin-top: 16px; text-decoration: underline; text-underline-offset: 3px; min-height: 44px; }
+.tour-report svg { width: 16px; }
+.repaired-step .good[role="status"] { color: var(--model-ink, #24563e); }
+.worksheet-follow-up p[role="status"]:only-of-type { margin-top: 10px; }
+.worksheet-follow-up > p[role="status"] { color: var(--blue); }
+@media (min-width: 860px) {
+  .feedback-columns:has(.visual-hint) { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+}
+.practice-intro { display: flex; align-items: baseline; gap: 4px 16px; flex-wrap: wrap; justify-content: space-between; }
+.practice-intro small { font-weight: 600; color: var(--blue); }
+.worksheet-follow-up .formula { font-size: 1.12rem; }
+.practice-next, .practice-finish { margin-top: 14px; }
+.followup-hints { margin-top: 12px; }
+.followup-hints:empty { display: none; }
+.followup-hints ol { list-style: decimal; padding-inline-start: 22px; margin-bottom: 10px; }
+.followup-hints button { white-space: normal; font-size: .9em; }
+.estimate-change { display:block; color:var(--blue); font-size:.92em; margin-top:8px; }
+.practice-finish { color: var(--blue); font-weight: 600; }
+.repaired-step:has(.worksheet-follow-up) { display: grid; gap: 16px; align-items: start; }
+.repaired-step:has(.worksheet-follow-up) > * { min-width: 0; margin-block: 0; }
+.repaired-step:has(.worksheet-follow-up) > button { justify-self: start; white-space: normal; }
+@media (min-width: 860px) {
+  .repaired-step:has(.worksheet-follow-up) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 16px 24px; }
+  .repaired-step .worksheet-follow-up { grid-area: 1 / 2 / 3 / 3; }
 }

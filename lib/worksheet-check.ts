@@ -1,4 +1,4 @@
-import { classify } from "./classifier";
+import { diagnoseChange } from "./classifier";
 import { MathInputError } from "./expression";
 import { stepReader, verifyCorrection } from "./steps";
 import { skills } from "./taxonomy";
@@ -13,7 +13,7 @@ export function checkWorksheetProblem(problem: Problem): WorksheetResult {
     try {
       const step = read(line.math);
       if (step.reason) {
-        const { skill, match } = classify(step.original, step.transformed);
+        const { skill, match } = diagnoseChange(step.original, step.transformed);
         // A unique matching error pattern supplies evidence. Similarity alone is
         // useful for triage but too weak to label a student or assign practice.
         const supported = !match.uncertain && match.source === "operation";

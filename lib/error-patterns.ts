@@ -1,3 +1,4 @@
+import { namedOperation, proportion } from "./notation";
 import {
   affine,
   equalRational,
@@ -308,56 +309,32 @@ function rewrites(skill: number, e: Expr): Expr[] {
 }
 
 function contextPattern(before: string, after: string) {
-  const percent = /^(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)$/i.exec(before);
-  const mean = /^(?:mean|\\operatorname\{mean\})\((\d+(?:,\s*\d+)+)\)$/i.exec(
-    before,
-  );
-  const ratio = /^(\d+):(\d+)\s*=\s*(\d+):([a-z])$/i.exec(before);
-  const area = /^area of (?:a )?(\d+)\s*(?:by|×|x)\s*(\d+)\s+rectangle$/i.exec(
-    before,
-  );
+  const named = namedOperation(before);
+  const ratio = proportion(before);
   try {
-    if (
-      percent &&
-      equal(
-        parseExpression(percent[1] + "*" + percent[2]),
-        parseExpression(after),
-      )
-    )
-      return 9;
-    if (mean) {
-      const values = mean[1].split(",");
-      const attempted = parseExpression(after);
-      if (
-        operation(attempted, "/") &&
-        equal(attempted.left, parseExpression(values.join("+"))) &&
-        attempted.right.kind === "number" &&
-        Number(attempted.right.text) !== values.length
-      )
-        return 13;
+    if (named) {
+      const attempt = parseExpression(after);
+      if (equal(attempt, parseExpression(named.expression))) return null;
+      if (named.kind === "percent" && equal(attempt, parseExpression(named.unscaled))) return 9;
+      if (named.kind === "rectangle" && equal(attempt, parseExpression(named.swapped))) return 15;
+      if (named.kind === "mean") {
+        const total = parseExpression(named.sum);
+        if (equal(attempt, total) || (
+          operation(attempt, "/") && equal(attempt.left, total) &&
+          integer(attempt.right) && Number(attempt.right.text) !== named.count
+        )) return 13;
+      }
     }
     if (ratio) {
       const [lhs, rhs, extra] = after.split("=");
-      if (
-        !extra &&
-        lhs?.trim() === ratio[4] &&
-        rhs &&
-        !equal(
-          parseExpression(rhs),
-          parseExpression(ratio[2] + "*" + ratio[3] + "/" + ratio[1]),
-        )
-      )
-        return 14;
+      if (extra !== undefined || lhs.trim() !== ratio.variable || !rhs) return null;
+      const attempt = parseExpression(rhs);
+      // An additive change to both quantities is observable. An arbitrary
+      // wrong value alone is insufficient evidence of a ratio misconception.
+      const {a,b,c} = ratio;
+      if (!equal(attempt, parseExpression(b+"*"+c+"/"+a)) &&
+          equal(attempt, parseExpression(b+"+"+c+"-"+a))) return 14;
     }
-    if (
-      area &&
-      equal(
-        parseExpression("2*(" + area[1] + "+" + area[2] + ")"),
-        parseExpression(after),
-      ) &&
-      !equal(parseExpression(area[1] + "*" + area[2]), parseExpression(after))
-    )
-      return 15;
   } catch {
     /* Context alone is insufficient evidence. */
   }

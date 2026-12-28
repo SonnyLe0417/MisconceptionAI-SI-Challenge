@@ -1,4 +1,4 @@
-import { classify } from "./classifier";
+import { diagnoseChange } from "./classifier";
 import { z } from "zod";
 import { MathInputError } from "./expression";
 import { stepReader, verifyCorrection } from "./steps";
@@ -32,9 +32,9 @@ export class DemoProvider {
     const read = stepReader();
     for (let i = 0; i < work.length; i++) {
       try {
-        const { valid, before, current } = read(work[i]);
+        const { valid, original, transformed } = read(work[i]);
         if (!valid) {
-          const { skill, match } = classify(before, current);
+          const { skill, match } = diagnoseChange(original, transformed);
           return {
             index: i,
             skill,

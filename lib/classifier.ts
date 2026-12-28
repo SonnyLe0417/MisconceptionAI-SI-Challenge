@@ -65,13 +65,15 @@ function fit(rows: Pair[]) {
   return model;
 }
 const model = fit(training);
-export function classify(before: string, after: string) {
-  const evidence = errorPatterns(before, after);
-  if (evidence.length === 1)
-    return {
-      skill: evidence[0],
-      match: { uncertain: false, similarity: 0, source: "operation" as const },
-    };
+
+export type Match = {
+  uncertain: boolean;
+  similarity: number;
+  source?: "operation" | "similarity";
+  comparison?: "agrees" | "different" | "unclear" | "untrained" | "multiple" | "unverified";
+};
+
+export function learnedMatch(before: string, after: string) {
   const input = features(before, after);
   const scores = Array.from(model, ([skill, vector]) => {
     let similarity = 0;
@@ -79,23 +81,34 @@ export function classify(before: string, after: string) {
     return { skill, similarity };
   }).sort((a, b) => b.similarity - a.similarity);
   const [best, second] = scores;
-  // Do not ask about adding denominators unless the line contains two fractions.
-  const incompatible = best.skill === 1 && !before.includes("+");
-  const uncertain =
-    evidence.length > 1 ||
-    incompatible ||
-    // An unexplained change to both sides needs a question about the operation.
-    // Surface resemblance alone is weak evidence for an equation diagnosis.
-    before.includes("=") ||
-    after.includes("=") ||
-    best.similarity < 0.48 ||
-    best.similarity - second.similarity < 0.1;
+  const distinct = best.similarity >= 0.48 && best.similarity - second.similarity >= 0.1;
+  return { best: best.skill, similarity: Math.round(100 * best.similarity), distinct };
+}
+
+// Model scores and mathematical evidence are independent signals. Preserve
+// the raw classification for evaluation, but teach only from verified changes.
+export function classify(before: string, after: string): {skill:number;match:Match} {
+  const evidence = errorPatterns(before, after);
+  const {best, similarity, distinct} = learnedMatch(before, after);
+  if (evidence.length === 1) {
+    const skill = evidence[0];
+    const comparison = !model.has(skill) ? "untrained" :
+      !distinct ? "unclear" : best === skill ? "agrees" : "different";
+    return { skill, match: { uncertain:false, similarity, source:"operation", comparison } };
+  }
+  const incompatible = best === 1 && !before.includes("+");
+  const uncertain = evidence.length > 1 || incompatible || before.includes("=") || after.includes("=") || !distinct;
   return {
-    skill: uncertain ? 16 : best.skill,
+    skill: uncertain ? 16 : best,
     match: {
-      uncertain,
-      similarity: Math.round(100 * best.similarity),
-      source: "similarity" as const,
+      uncertain, similarity, source:"similarity",
+      comparison: evidence.length > 1 ? "multiple" : !distinct ? "unclear" : "unverified",
     },
   };
+}
+
+export function diagnoseChange(before:string, after:string) {
+  const result = classify(before, after);
+  if (result.match.source === "operation") return result;
+  return {skill:16, match:{ ...result.match, uncertain:true }};
 }

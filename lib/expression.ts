@@ -1,3 +1,4 @@
+import { namedOperation, proportion } from "./notation";
 export type Expr =
   | { kind: "number"; text: string }
   | { kind: "variable"; name: string }
@@ -22,7 +23,7 @@ function requireMath(condition: unknown, message?: string): asserts condition {
 
 export function parseExpression(source: string): Expr {
   requireMath(source.length <= 200 && !/[\d.]\s+[\d.]/.test(source));
-  const input = source
+  const input = (namedOperation(source)?.expression ?? source)
     .replace(/\\(?:left|right)(?![a-z])/g, "")
     .replace(/−/g, "-")
     .replace(/×|\\(?:times|cdot)(?![a-z])/g, "*")
@@ -322,13 +323,15 @@ export function latex(e: Expr, min = 0): string {
 
 export function previewMath(source: string): string | null {
   try {
+    const ratio = proportion(source);
+    if (ratio) return ratio.display;
     const sides = source.split("=");
     requireMath(sides.length <= 2);
     return sides
       .map((side, i) =>
         i === 0 && !side.trim() && sides.length === 2
           ? ""
-          : latex(parseExpression(side)),
+          : (namedOperation(side)?.display ?? latex(parseExpression(side))),
       )
       .join("=");
   } catch {

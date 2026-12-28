@@ -1,4 +1,5 @@
 "use client";
+import type { Match } from "../lib/classifier";
 import { previewMath } from "../lib/expression";
 import { useLanguage } from "./locale";
 import { tourEvent } from "../lib/tourEvent";
@@ -22,18 +23,21 @@ import {
   X,
   FlaskConical,
 } from "lucide-react";
-import { samples, skills } from "../lib/taxonomy";
+import { samples, skills, tourSamples } from "../lib/taxonomy";
 import { prepare, prepareLibraryCover } from "../lib/image";
 import { MathLine, useApi } from "./shared";
 import { Whiteboard } from "./Whiteboard";
+import { VisualHint } from "./VisualHint";
+import { TopicPicker, FirstGuess } from "./TopicPicker";
+import { sampleLines } from "../lib/topics";
 import { classroomRequest } from "./classroom/client";
 import { useAccount } from "./AccountState";
 import { WorksheetPhoto } from "./WorksheetPhoto";
 import { WorksheetEvidence, WorksheetPractice, worksheetRequest } from "./WorksheetTutor";
 import { correctionResult, followUpResult, type Problem } from "../lib/worksheet";
 import { checkWorksheetProblem } from "../lib/worksheet-check";
-import { initialWorksheetMastery, verifyWorksheetAnswer, worksheetExercise } from "../lib/worksheet-practice";
-import { update } from "../lib/bkt";
+import { answerRound, initialWorksheetMastery, practiceRound, type PracticeRound } from "../lib/worksheet-practice";
+import { tier } from "../lib/bkt";
 import type { z } from "zod";
 import "./worksheet.css";
 function StudentMath({ value }: { value: string }) {
@@ -57,11 +61,7 @@ export default function Workspace() {
     [work, setWork] = useState<string[]>([]),
     [drag, hover] = useState(false),
     [result, show] = useState<{
-      match?: {
-        similarity: number;
-        uncertain: boolean;
-        source?: "operation" | "similarity";
-      };
+      match?: Match;
       uncertain: boolean;
       taxonomyId: string;
       passed: boolean;
@@ -83,24 +83,32 @@ export default function Workspace() {
   const [practice, setPractice] = useState<z.infer<typeof correctionResult>["followUp"]>();
   const [attempt, setAttempt] = useState<z.infer<typeof followUpResult>>();
   const [practiceBusy, setPracticeBusy] = useState(false);
+  const [guess, setGuess] = useState<number>();
+  const [sampleSpanish, setSampleSpanish] = useState(false);
+  const prepared = sampleLines(sample, sampleSpanish);
   const practiceRequest = useRef<AbortController | null>(null);
-  const guestExercises = useRef(new Map<string, { exercise: NonNullable<ReturnType<typeof worksheetExercise>>; recorded: boolean }>());
+  const feedbackHeading = useRef<HTMLHeadingElement>(null);
+  const analysisHeading = useRef<HTMLHeadingElement>(null);
+  const practiceArea = useRef<HTMLDivElement>(null);
+  const guestExercises = useRef(new Map<string, PracticeRound>());
+  const [round, setRound] = useState<PracticeRound>();
   const guestMastery = useRef(new Map<number, number>());
   const copyPending = useRef(false);
   const busy = preparing || checking;
   const worksheet = useMemo<Problem>(() => ({
     label: "", kind: "single", lines: work.map(math => ({ math, unreadable: false })),
   }), [work]);
-  const finding = useMemo(() => result && result.index >= 0 && !judge ? checkWorksheetProblem(worksheet) : undefined, [result, judge, worksheet]);
-  const mistake = finding?.status === "mistake" ? finding : undefined;
+  const finding = useMemo(() => result && result.index >= 0 ? checkWorksheetProblem(worksheet) : undefined, [result, worksheet]);
+  const mistake = finding?.status === "mistake" && finding.index === result?.index ? finding : undefined;
   const inferredSkill = mistake?.diagnosis.certainty === "supported" && !result?.uncertain && result?.skill === mistake.diagnosis.skill
     ? mistake.diagnosis.skill : undefined;
-  const persistentPractice = session?.profile?.role === "student" && !session.profile.deleting;
+  const persistentPractice = !judge && sample < 0 && session?.profile?.role === "student" && !session.profile.deleting;
   const practiceKey = mistake && JSON.stringify(work.slice(0, mistake.index + 1).map(line => previewMath(line) ?? line.trim()));
 
   useEffect(() => () => practiceRequest.current?.abort(), []);
 
   function invalidateReview() {
+    setGuess(undefined);
     const version = ++revision.current;
     cancel();
     setPreparing(false);
@@ -114,6 +122,8 @@ export default function Workspace() {
     setPracticeBusy(false);
     setAttempt(undefined);
     setPractice(undefined);
+    setRound(undefined);
+    if (judge) tourEvent(-1);
     return version;
   }
 
@@ -142,30 +152,42 @@ export default function Workspace() {
       void runPractice(correctionResult, { action: "correct", fix }, response => setPractice(response.followUp));
       return;
     }
-    let guest = guestExercises.current.get(practiceKey);
-    if (!guest) {
-      const exercise = worksheetExercise(mistake, guestMastery.current.get(inferredSkill) ?? initialWorksheetMastery, Math.floor(Math.random() * 20));
-      if (!exercise) return;
-      guest = { exercise, recorded: false };
-      guestExercises.current.set(practiceKey, guest);
-    }
-    setPractice(guest.exercise);
+    const guest = guestExercises.current.get(practiceKey) ??
+      practiceRound(mistake, guestMastery.current.get(inferredSkill) ?? initialWorksheetMastery);
+    if (guest) presentRound(practiceKey, guest);
+  }
+
+  function presentRound(key: string, next: PracticeRound) {
+    guestExercises.current.set(key, next);
+    setRound(next);
+    setPractice(next.exercise);
+    setAttempt(next.status ? { status: next.status, mastery: next.first ? next.mastery : undefined } : undefined);
+  }
+
+  function nextPractice() {
+    if (!round || !mistake || !practiceKey || persistentPractice) return;
+    const next = practiceRound(mistake, round.mastery, round);
+    if (!next) return;
+    presentRound(practiceKey, next);
+    requestAnimationFrame(() => practiceArea.current?.querySelector<HTMLInputElement>(".worksheet-follow-up input")?.focus());
   }
 
   function checkPractice(answer: string) {
     if (inferredSkill === undefined || !practiceKey) return;
     if (persistentPractice) {
-      void runPractice(followUpResult, { action: "follow-up", answer }, setAttempt);
+      void runPractice(followUpResult, { action: "follow-up", answer }, response =>
+        setAttempt(previous => ({ ...response, mastery: response.mastery ?? previous?.mastery })),
+      );
       return;
     }
-    const guest = guestExercises.current.get(practiceKey);
-    if (!guest) return;
-    const status = verifyWorksheetAnswer(answer.trim(), guest.exercise.answer);
-    if (status !== "review" && !guest.recorded) {
-      guestMastery.current.set(inferredSkill, update(guestMastery.current.get(inferredSkill) ?? initialWorksheetMastery, status === "correct"));
-      guest.recorded = true;
+    if (!round) return;
+    const next = answerRound(round, answer);
+    if (!round.first && next.first) guestMastery.current.set(inferredSkill, next.mastery);
+    if (judge && next.first && next.previousPrompts.length === 0) {
+      const outcome = next.first === "correct" ? "first" : next.status === "correct" ? "recovered" : "retry";
+      tourEvent(inferredSkill, true, outcome);
     }
-    setAttempt({ status });
+    presentRound(practiceKey, next);
   }
 
   function editSteps(lines: string[]) {
@@ -173,10 +195,23 @@ export default function Workspace() {
     setWork(lines);
   }
 
+  function chooseTopic(topic: number) {
+    const selection = tourSamples.length + topic;
+    stop();
+    pick(selection);
+    setSampleSpanish(es);
+    editSteps(sampleLines(selection, es));
+    requestAnimationFrame(() => {
+      const heading = document.querySelector<HTMLElement>(".review-title");
+      heading?.focus({preventScroll:true});
+      heading?.scrollIntoView({block:"start"});
+    });
+  }
+
   function checkSteps() {
     if (busy || !work.length || work.some(line => !line.trim())) return;
     if (image) setConfirmed(true);
-    run("diagnose", { work: [...work] }, r => {
+    run("diagnose", { work: [...work], ...(prepared && {classCode:"DEMO"}) }, r => {
       if (judge) tourEvent(r.index < 0 || r.uncertain ? -1 : r.skill);
       show(r);
     });
@@ -239,6 +274,8 @@ export default function Workspace() {
       const url = await prepare(f, rotate, grouped ? 2400 : 1500);
       if (version !== revision.current) return;
       pic(url);
+      // Rotation adjusts the reference photo without replacing the student's draft.
+      if (rotate) return;
       setWorksheetPhoto(grouped ? version : undefined);
       pick(-1);
       extracted([]);
@@ -285,6 +322,18 @@ export default function Workspace() {
     stream(false);
   }
   const idx = result?.index ?? -2;
+  function focusFeedback() {
+    feedbackHeading.current?.focus({ preventScroll: true });
+    feedbackHeading.current?.scrollIntoView({ block: "start" });
+  }
+  useEffect(() => {
+    if (!result) return;
+    // Keep the first unchecked step and its context in view after the editor
+    // collapses, especially when the photo takes up a full mobile viewport.
+    const destination = fixed ? practiceArea.current : analysisHeading.current;
+    destination?.focus({ preventScroll: true });
+    destination?.scrollIntoView({ block: "nearest" });
+  }, [result, fixed === true]);
   function resume() {
     editSteps(fixed ? work.map((line, i) => (i === idx ? fix : line)) : work);
     requestAnimationFrame(() => {
@@ -325,8 +374,12 @@ export default function Workspace() {
   return (
     <>
       {judge && (
-        <Tour step={result ? 2 : 1}>
-          {result ? (
+        <Tour step={result ? 2 : 1} outcome={idx === -1 ? "valid" : fixed ? "corrected" : "review"}>
+          {result && idx >= 0 && !fixed ? (
+            <button type="button" className="primary" onClick={focusFeedback}>
+              {l("Explore feedback", "Explorar pistas")} <ArrowRight />
+            </button>
+          ) : result ? (
             <a className="primary" href="/teacher?judge=1">
               {l("Open class report", "Abrir informe de clase")} <ArrowRight />
             </a>
@@ -413,7 +466,7 @@ export default function Workspace() {
                   "Comparar errores",
                 )}
               </a>
-              <a href="/impact#evidence">{l("See the evidence", "Ver la evidencia")}</a>
+              <a href="/impact#validation">{l("See the evidence", "Ver la evidencia")}</a>
             </div>
           </div>
           <div className="start">
@@ -500,8 +553,8 @@ export default function Workspace() {
               <h2>{l("Try a sample", "Prueba un ejemplo")}</h2>
               <p>
                 {l(
-                  "Start with a worked example",
-                  "Empieza con un ejemplo resuelto",
+                  "Find the first mistake, then try a correction.",
+                  "Encuentra el primer error e intenta corregirlo.",
                 )}
               </p>
               <div className="example-list">
@@ -524,6 +577,7 @@ export default function Workspace() {
                   </button>
                 ))}
               </div>
+              <TopicPicker choose={chooseTopic} />
             </section>
           </div>
           <section className="steps">
@@ -590,12 +644,13 @@ export default function Workspace() {
               {l("\u2190 Start over", "← Reiniciar")}
             </button>
           )}
-          {judge && !result && (
+          {judge && (
             <div
               className="switchSample"
+              role="group"
               aria-label={l("Sample problem", "Ejemplo")}
             >
-              {samples.map(([name, , ...lines], i) => (
+              {tourSamples.map(([name, , ...lines], i) => (
                 <button
                   disabled={busy}
                   key={name}
@@ -606,12 +661,12 @@ export default function Workspace() {
                     editSteps(lines);
                   }}
                 >
-                  {es ? ["Distribución", "Fracciones", "Signos"][i] : name}
+                  {es ? ["Distribución", "Fracciones", "Signos", "Causa incierta", "Trabajo válido"][i] : name}
                 </button>
               ))}
             </div>
           )}
-          <h1 className="mt-5">
+          <h1 className="mt-5 review-title" tabIndex={-1}>
             {result
               ? l("Your step check", "Revisión de pasos")
               : l("Review your work", "Revisa tu trabajo")}
@@ -631,7 +686,7 @@ export default function Workspace() {
                     alt={l("Submitted math", "Trabajo enviado")}
                   />
                   <div className="actions">
-                    {!result && <button disabled={preparing} onClick={() => void load(image, true)}>
+                    {!result && <button disabled={busy} onClick={() => void load(image, true)}>
                       <RotateCw />{l("Rotate", "Girar")}
                     </button>}
                     <button onClick={() => file.current?.click()}>{l("Replace image", "Cambiar imagen")}</button>
@@ -639,14 +694,16 @@ export default function Workspace() {
                 </>
               ) : (
                 <div className="paper large">
-                  {(samples[sample]?.slice(2) ?? work).map((line, i) => (
+                  {(prepared ?? work).map((line, i) => (
                     <div key={i}>{line}</div>
                   ))}
                 </div>
               )}
+              {prepared && <FirstGuess work={work} choose={setGuess} guess={guess} index={result?.index} />}
+              {prepared && !judge && <TopicPicker choose={chooseTopic} current={sample < 3 ? sample : sample - tourSamples.length} />}
             </section>
             <section className="card">
-              <h2>
+              <h2 ref={analysisHeading} tabIndex={-1} className="analysis-heading">
                 {result
                   ? l("Step analysis", "Análisis de pasos")
                   : l("Transcription", "Transcripción")}
@@ -764,15 +821,16 @@ export default function Workspace() {
                   </button>
                 </div>
               )}
-              {result && !judge && (
-                <button disabled={busy} onClick={resume}>
-                  {fixed
-                    ? l(
-                        "Continue with my correction",
-                        "Continuar con mi corrección",
-                      )
-                    : l("Edit transcription", "Editar transcripción")}
-                </button>
+              {result && (
+                <div className="actions flex-wrap">
+                  {idx >= 0 && <button type="button" onClick={focusFeedback}>
+                    {l(`Go to step ${idx + 1} feedback`, `Ir a los comentarios del paso ${idx + 1}`)}
+                    <ChevronRight aria-hidden="true" />
+                  </button>}
+                  {!fixed && <button disabled={busy} onClick={resume}>
+                    {l("Edit transcription", "Editar transcripción")}
+                  </button>}
+                </div>
               )}
               {accounts && (!image || confirmed) && work.some((line) => line.trim()) && (
                 <button disabled={busy || savingCopy} onClick={() => void savePrivateCopy()}>
@@ -790,8 +848,11 @@ export default function Workspace() {
             </section>
           </div>
           {result && idx >= 0 && (
-            <section className="card mt-5">
-              {fixed ? (<>
+            <section className="card mt-5" aria-labelledby="step-feedback">
+              <h2 id="step-feedback" ref={feedbackHeading} tabIndex={-1} className="worksheet-feedback-heading">
+                {l(`Step ${idx + 1} feedback`, `Comentarios del paso ${idx + 1}`)}
+              </h2>
+              {fixed ? (<div className="repaired-step" ref={practiceArea} tabIndex={-1}>
                 <div role="status" className="good rounded-xl p-4 mb-4">
                   <strong>
                     {l("You corrected step ", "Corregiste el paso ")}
@@ -814,21 +875,27 @@ export default function Workspace() {
                       )}
                   </p>
                 </div>
-                {practice && <WorksheetPractice practice={practice} status={attempt?.status} disabled={busy || practiceBusy} check={checkPractice} />}
+                {practice && <WorksheetPractice key={practice.prompt} practice={practice} attempt={attempt} disabled={busy || practiceBusy}
+                  skill={inferredSkill} initial={round?.initial}
+                  check={checkPractice} difficulty={round ? tier(round.initial) : undefined}
+                  position={round ? round.previousPrompts.length + 1 : undefined}
+                  next={round && round.previousPrompts.length < 2 ? nextPractice : undefined} />}
                 {!practice && inferredSkill !== undefined && <button disabled={practiceBusy} onClick={startPractice}>
                   {l("Try a related problem", "Prueba un problema relacionado")}
                 </button>}
-              </>
+                {judge ? <a className="primary mt-3" href="/teacher?judge=1">
+                  {l("See the teacher view", "Ver la vista docente")} <ArrowRight />
+                </a> : <button type="button" className="mt-3" disabled={busy} onClick={resume}>
+                  {l("Continue with my correction", "Continuar con mi corrección")}
+                </button>}
+              </div>
               ) : (
-                <>
-                  <b className="text-amber-700">
-                    {l("Step", "Paso")} {idx + 1}
-                    {judge && ` · ${result.uncertain ? l("Cause uncertain", "Causa incierta") : tr(skills[result.skill][0])}`}
-                  </b>
+                <div className="feedback-columns">
+                 <div>
                   {mistake && <WorksheetEvidence evidence={mistake.evidence} />}
-                  {!judge && <p>{inferredSkill === undefined ? l("Cause uncertain", "Causa incierta") :
-                    `${l("Likely misconception", "Posible error conceptual")} · ${tr(skills[inferredSkill][0])}`}</p>}
-                  {(judge ? result.uncertain : inferredSkill === undefined) && (
+                  <p className="feedback-cause">{inferredSkill === undefined ? l("Cause uncertain", "Causa incierta") :
+                    <>{l("Likely misconception", "Posible error conceptual")} · <strong>{tr(skills[inferredSkill][0])}</strong></>}</p>
+                  {inferredSkill === undefined && (
                     <p>
                       {l(
                         "I found a change in the math, but I’m unsure why it happened. Let’s check it together.",
@@ -836,8 +903,8 @@ export default function Workspace() {
                       )}
                     </p>
                   )}
-                  <h2 className="my-4">{tr(!judge && inferredSkill === undefined ? skills[16][1] : result.question)}</h2>
-                  {result.uncertain && (
+                  <h3 className="feedback-question">{tr(inferredSkill === undefined ? skills[16][1] : result.question)}</h3>
+                  {inferredSkill === undefined && (
                     <details className="mb-4">
                       <summary>
                         {l(
@@ -859,8 +926,8 @@ export default function Workspace() {
                       </p>
                     </details>
                   )}
-                  {(!judge && inferredSkill === undefined ? skills[16].slice(2) : result.hints).slice(0, level).map((h: string, i: number) => (
-                    <p key={i}>
+                  {(inferredSkill === undefined ? skills[16].slice(2) : result.hints).slice(0, level).map((h: string, i: number) => (
+                    <p className="hint-line" key={i}>
                       {
                         [
                           l("Concept", "Concepto"),
@@ -877,21 +944,23 @@ export default function Workspace() {
                       {l("Hint", "Pista")} {level + 1} {l("of", "de")} 3
                     </button>
                   )}
-                </>
+                 </div>
+                 {inferredSkill !== undefined && <VisualHint skill={inferredSkill} expanded />}
+                </div>
               )}
               {!fixed && (
                 <form
-                  className="flex gap-2"
+                  className="correction-form"
                   onSubmit={(e) => {
                     e.preventDefault();
                     run(
                       "verify-step",
-                      { work: work.slice(0, idx + 1), id: result.id, fix },
+                      { work: work.slice(0, idx + 1), id: result.id, fix, ...(prepared && {classCode:"DEMO"}) },
                       (r) => {
                         success(r.valid);
                         if (judge && r.valid && !result.uncertain)
                           tourEvent(result.skill, true);
-                        if (!judge && r.valid) startPractice();
+                        if (r.valid) startPractice();
                       },
                     );
                   }}
@@ -909,28 +978,31 @@ export default function Workspace() {
                       success(undefined);
                     }}
                   />
-                  <button disabled={busy} className="primary shrink-0">
+                  <button disabled={busy || !fix.trim()} className="primary shrink-0">
                     {l("Check fix", "Verificar")}
                   </button>
                 </form>
               )}
+              {fixed === false && (
+                <p role="status">
+                  {l("Try again.", "Inténtalo de nuevo.")} {tr(inferredSkill === undefined ? skills[16][1] : result.question)}
+                </p>
+              )}
+              {judge && !fixed && <a className="tour-report" href="/teacher?judge=1">
+                {l("Open class report", "Abrir informe de clase")} <ArrowRight aria-hidden="true" />
+              </a>}
               <Explain
-                match={result.match && !judge && inferredSkill === undefined ? { ...result.match, uncertain: true } : result.match}
+                match={result.match && inferredSkill === undefined ? { ...result.match, uncertain: true } : result.match}
                 index={idx}
-                demo={demo}
-                sample={sample}
+                demo={demo || !!prepared}
+                prepared={prepared}
                 work={work}
                 scan={scan}
                 skill={result.skill}
                 taxonomyId={result.taxonomyId}
-                uncertain={judge ? result.uncertain : inferredSkill === undefined}
+                uncertain={inferredSkill === undefined}
                 passed={result.passed}
               />
-              {fixed === false && (
-                <p>
-                  {l("Try again.", "Inténtalo de nuevo.")} {tr(judge ? result.hints[2] : inferredSkill === undefined ? skills[16][1] : result.question)}
-                </p>
-              )}
             </section>
           )}
         </>

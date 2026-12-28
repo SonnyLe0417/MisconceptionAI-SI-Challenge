@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { sampleEvent } from "./tourEvent";
 
 const line = z.string().max(1000);
 const skill = z.int().min(0).max(16);
@@ -49,6 +50,7 @@ export const responses = {
         uncertain: z.boolean(),
         similarity: z.number().min(0).max(100),
         source: z.enum(["operation", "similarity"]).optional(),
+        comparison: z.enum(["agrees","different","unclear","untrained","multiple","unverified"]).optional(),
       })
       .optional(),
     taxonomyId: line,
@@ -62,11 +64,11 @@ export const responses = {
   }),
   "verify-step": z.object({ valid: z.boolean() }),
   "teacher/analytics": z.object({
-    sampleEvent: z.object({ skill, resolved: z.boolean() }).nullable(),
+    sampleEvent: sampleEvent.nullable(),
     temporary: z.boolean(),
     total: count,
     unclassified: count,
-    rate: z.number().min(0).max(100),
+    rate: z.number().min(0).max(100).nullable(),
     rank: z
       .array(
         z.object({
@@ -77,7 +79,7 @@ export const responses = {
         }),
       )
       .max(17),
-    trend: z.array(z.object({ day: line }).catchall(z.number())).max(14),
+    trend: z.array(z.object({ day: line }).catchall(z.number().nullable())).max(14),
   }),
   "teacher/warmup": z.object({
     items: z.array(z.object({ latex: line, question: line })).max(2),

@@ -1,47 +1,50 @@
-00:00  Same wrong answer
-Two students started with the same equation and wrote the same wrong answer. Would you give them the same hint?
+00:00  A teacher’s dilemma
+Two students start with the same equation and give the same wrong answer. Would you give them the same hint?
 
-00:08  Different first mistakes
-A lost a term while distributing. B divided correctly, then changed only one side. Each gets a different question.
+00:08  Same answer, different causes
+The missing lines change the story. A drops a term while distributing. B divides correctly, then changes just one side.
 
-00:16  The classroom problem
-A wrong answer can hide several good steps. How can a teacher find the first misunderstanding on every worksheet?
+00:18  Predict before checking
+Here the handwriting is a prepared sample. The learner can edit a misread line and predict where the work first changes.
 
-00:24  A student’s view
-Start with a prepared handwriting sample. Students can edit each line before the app checks their reasoning.
+00:27  One step at a time
+The checker compares consecutive lines using exact arithmetic. It stops at the first broken step and sets later work aside.
 
-00:32  First error isolation
-The first line is valid. The second changes the equation. The last line fades so the student can focus on one decision.
+00:36  A question the student can explore
+The learner shades one part of the rectangle. Read the question below the model. What is true on both sides of that dividing line?
 
-00:40  A question before a solution
-The student gets a question and chooses when to open a hint. The app checks the wording against a reviewed list.
+00:46  A model for the idea
+The two regions share a height. The learner can return to the original equation and decide how the same idea applies.
 
-00:48  How the model works
-A classifier learns six patterns from 136 synthetic pairs of math steps. It compares nearby operators and how numbers carry over.
+00:55  Two kinds of evidence
+A rule matches the visible operation. A classifier trained on synthetic step pairs independently compares patterns. Its score measures similarity.
 
-00:56  Language access
-Switch to Spanish without losing the work or hints. The math stays the same, and students can still test their own revision.
+01:06  Keep the thinking in view
+The same model, hints and selections carry over to Spanish. Learners can also use larger text, high contrast or just a keyboard.
 
-01:04  One skill at a time
-The same idea appears with new numbers. The student can use symbols, a scratchpad or a keyboard to show their thinking.
+01:15  Move beyond the correction
+The learner writes and verifies a new intermediate step. A fresh problem tests whether the idea carries over to different numbers.
 
-01:12  What changed
-After a correct attempt, Bayesian knowledge tracing updates the skill estimate. A single success still leaves room for practice.
+01:24  A retry is part of learning
+The first attempt updates a Bayesian skill estimate. A retry can help the learner without counting the same problem twice.
 
-01:20  A teacher’s view
-This synthetic class now includes the sample diagnosis. The most common issue suggests a small activity the teacher can use today.
+01:34  From an attempt to a teaching decision
+This synthetic class report shows a correction followed by success on a retry. The teacher can ask what changed and revisit it tomorrow.
 
-01:28  Five minutes tomorrow
-The teacher gets two problems to project. Each comes with a discussion question that invites students to explain their reasoning.
+01:44  Patterns across the class
+The charts show which difficulties recur and when. This two-week class is entirely simulated. It illustrates a workflow.
 
-01:36  Testing the demo
-On 30 synthetic development cases the app found every stopping point. It correctly classified 20 of 24 errors and deferred on four.
+01:53  Five minutes tomorrow
+The two most frequent patterns become a board activity. Students can compare strategies and discuss the reasoning behind each step.
 
-01:44  Knowing when to step back
-Two general checks once counted as correct guesses. We changed the scoring rule so every deferral is visible.
+02:03  Knowing when to step back
+A wrong step can be clear even when its cause is uncertain. The checker asks for an explanation and withholds a specific label.
 
-01:52  A teacher checks the model
-In this example the checker locates the first error, but the classifier defers. A teacher can choose a more focused question.
+02:13  Measure the whole decision
+The checker matched 135 of 170 target steps and labels on fixed synthetic pairs. Unsupported work, earlier stops and unclear causes earn no credit.
 
-02:00  What comes next
-The next question is whether students can explain a new problem a week later. That takes a classroom study with school approval.
+02:24  Look inside a missed case
+This test targeted the second line, but its opening equality was already false. Inspecting misses helps us improve both the checker and the tests.
+
+02:35  What would prove it helps?
+A school-approved pilot could test independent corrections, teacher time and learning a week later. The classroom question is still open.

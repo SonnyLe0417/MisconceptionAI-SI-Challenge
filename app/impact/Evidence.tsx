@@ -45,6 +45,12 @@ export default function Evidence() {
           {l("Run tests again", "Repetir pruebas")}
         </button>
       </div>
+      <p>
+        {l(
+          "These synthetic examples helped develop the checker. The scores describe this test set. Measuring learning gains would require a separate study with students.",
+          "Estos ejemplos sintéticos ayudaron a desarrollar el verificador. Los resultados describen este conjunto de prueba. Medir el aprendizaje requeriría un estudio aparte con estudiantes.",
+        )}
+      </p>
       {notice}
       {data && (
         <>

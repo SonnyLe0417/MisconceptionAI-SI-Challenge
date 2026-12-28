@@ -2,6 +2,7 @@ import { equationSignature, MathInputError } from "./expression";
 import { equivalentSignatures, parameters, problem, signature } from "./math";
 import { splitStep, variableNames } from "./steps";
 import { skills } from "./taxonomy";
+import { update } from "./bkt";
 import type { WorksheetMistake } from "./worksheet";
 
 export const initialWorksheetMastery = 0.35;
@@ -15,22 +16,26 @@ function arithmeticOperator(finding: WorksheetMistake) {
   return source?.kind === "binary" ? source.op : "+";
 }
 
-export function worksheetExercise(finding: WorksheetMistake, mastery: number, seed: number) {
+export function worksheetExercise(finding: WorksheetMistake, mastery: number, seed: number, used: readonly string[] = []) {
   if (finding.diagnosis.certainty !== "supported") return;
   const { skill } = finding.diagnosis;
   const originalNumbers = new Set(finding.evidence.original.match(/\d+(?:\.\d+)?/g)?.map(Number));
-  let variant = seed % 20;
+  let variant: number | undefined;
   let overlap = Infinity;
   for (let offset = 0; offset < 20; offset++) {
     const candidate = (seed + offset) % 20;
     const { a, b } = parameters(mastery, candidate);
     const matches = Number(originalNumbers.has(a)) + Number(originalNumbers.has(b));
-    if (matches < overlap) {
+    if (matches < overlap && !used.includes(exerciseFor(finding, skill, mastery, candidate).prompt)) {
       variant = candidate;
       overlap = matches;
+      if (matches === 0) break;
     }
-    if (matches === 0) break;
   }
+  if (variant !== undefined) return exerciseFor(finding, skill, mastery, variant);
+}
+
+function exerciseFor(finding: WorksheetMistake, skill: number, mastery: number, variant: number) {
   const [prompt, expected] = problem(skill, mastery, variant);
   const question = skills[skill][1];
   if (skill === 16) {
@@ -45,6 +50,29 @@ export function worksheetExercise(finding: WorksheetMistake, mastery: number, se
     prompt, question, answer: skill === 8 ? expected.toFixed(2) : String(expected),
     input: prompt.includes("\\square") ? "blank" as const : "number" as const,
   };
+}
+
+export type PracticeRound = {
+  exercise: NonNullable<ReturnType<typeof worksheetExercise>>;
+  previousPrompts: string[];
+  initial: number;
+  mastery: number;
+  first?: "correct" | "incorrect";
+  status?: ReturnType<typeof verifyWorksheetAnswer>;
+};
+
+export function practiceRound(finding: WorksheetMistake, mastery: number, previous?: PracticeRound): PracticeRound | undefined {
+  if (previous && (previous.status !== "correct" || previous.previousPrompts.length >= 2)) return;
+  const previousPrompts = previous ? [...previous.previousPrompts, previous.exercise.prompt] : [];
+  const exercise = worksheetExercise(finding, mastery, Math.floor(Math.random() * 20), previousPrompts);
+  if (exercise) return { exercise, previousPrompts, initial: mastery, mastery };
+}
+
+export function answerRound(round: PracticeRound, answer: string): PracticeRound {
+  if (round.status === "correct") return round;
+  const status = verifyWorksheetAnswer(answer.trim(), round.exercise.answer);
+  if (status === "review" || round.first) return { ...round, status };
+  return { ...round, first: status, status, mastery: update(round.initial, status === "correct") };
 }
 
 export function verifyWorksheetAnswer(answer: string, expected: string) {

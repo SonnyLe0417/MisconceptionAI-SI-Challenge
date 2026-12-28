@@ -40,7 +40,10 @@ export function AccountProvider({ children }: { children: ReactNode }) {
     if (new URLSearchParams(location.search).get("judge") === "1") return;
     const load = () => { void refreshAccount().catch(() => {}); };
     const restore = (event: PageTransitionEvent) => { if (event.persisted) load(); };
-    load();
+    // An effect can be cleaned up and immediately mounted again in development.
+    // Do not start the discarded request or supersede a manual account refresh.
+    const version = request.current;
+    queueMicrotask(() => { if (version === request.current) load(); });
     window.addEventListener("pageshow", restore);
     return () => {
       request.current++;

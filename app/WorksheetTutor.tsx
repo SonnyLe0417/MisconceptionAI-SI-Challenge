@@ -7,9 +7,10 @@ import { skills } from "../lib/taxonomy";
 import { correctionResult, followUpPrompt, followUpResult, lineLength, type Problem, type WorksheetMistake, type WorksheetResult } from "../lib/worksheet";
 import { checkWorksheetCorrection } from "../lib/worksheet-check";
 import { initialWorksheetMastery, verifyWorksheetAnswer, worksheetExercise } from "../lib/worksheet-practice";
-import { update } from "../lib/bkt";
+import { update, type tier } from "../lib/bkt";
 import { MathLine } from "./MathRenderer";
-import { useLanguage } from "./locale";
+import { VisualHint } from "./VisualHint";
+import { localMath, useLanguage } from "./locale";
 import "./worksheet.css";
 
 export async function worksheetRequest<T>(schema: z.ZodType<T>, data: object, signal?: AbortSignal) {
@@ -44,28 +45,66 @@ export function WorksheetEvidence({ evidence }: { evidence: WorksheetMistake["ev
   </>;
 }
 
-export function WorksheetPractice({ practice, status, disabled, check }: {
+export function WorksheetPractice({ practice, attempt, disabled, check, position, difficulty, next, skill, initial }: {
   practice: z.infer<typeof followUpPrompt>;
-  status?: z.infer<typeof followUpResult>["status"];
+  attempt?: z.infer<typeof followUpResult>;
   disabled: boolean;
   check: (answer: string) => void;
+  position?: number;
+  difficulty?: ReturnType<typeof tier>;
+  next?: () => void;
+  skill?: number;
+  initial?: number;
 }) {
-  const { l, tr } = useLanguage();
+  const { es, l, tr } = useLanguage();
   const [answer, setAnswer] = useState("");
+  const [edited, setEdited] = useState(false);
+  const [hints, reveal] = useState(0);
+  const guidance = skill === undefined ? [] : skills[skill]?.slice(2) ?? [];
+  const status = attempt?.status;
+  const percent = attempt?.mastery === undefined ? undefined : Math.round(attempt.mastery * 100);
+  const levels = { scaffolded: l("Guided", "Con apoyo"), standard: l("Standard", "Estándar"), challenge: l("Challenge", "Desafío") };
   return <div className="worksheet-follow-up">
-    <h4>{l("Try one more", "Prueba uno más")}</h4>
-    <MathLine s={practice.prompt} />
+    <div className="practice-intro">
+      <h4>{l("Try one more", "Prueba uno más")}</h4>
+      {position && difficulty && <small>{l(`Practice ${position} of 3`, `Práctica ${position} de 3`)} · {levels[difficulty]}</small>}
+    </div>
+    <MathLine s={localMath(practice.prompt, es)} />
     {status === "correct" ? <p role="status">{l("Correct. You applied the skill to a new problem.", "Correcto. Aplicaste la habilidad a un problema nuevo.")}</p> :
-      <form className="worksheet-tutor-form" onSubmit={event => { event.preventDefault(); check(answer); }}>
+      <form className="worksheet-tutor-form" onSubmit={event => { event.preventDefault(); setEdited(false); check(answer); }}>
         <label>{practice.input === "blank" ? l("Value in the blank", "Valor en el espacio") : l("Your answer", "Tu respuesta")}
-          <input value={answer} onChange={event => setAnswer(event.target.value)} disabled={disabled}
+          <input value={answer} onChange={event => { setEdited(true); setAnswer(event.target.value); }} disabled={disabled}
             maxLength={lineLength} required autoComplete="off" spellCheck={false} />
         </label>
         <button className="primary" disabled={disabled || !answer.trim()}>{l("Check answer", "Verificar respuesta")}</button>
-        {status && <p role="status">{status === "review"
+        {status && !edited && !disabled && <p role="status">{status === "review"
           ? l("Enter a number or an exact calculation.", "Escribe un número o un cálculo exacto.")
           : l("Try again.", "Inténtalo de nuevo.") + " " + tr(practice.question)}</p>}
       </form>}
+    {status !== "correct" && guidance.length > 0 && <div className="followup-hints">
+      {hints > 0 && <ol>{guidance.slice(0,hints).map(hint=><li key={hint}>{tr(hint)}</li>)}</ol>}
+      {hints < guidance.length && <button type="button" onClick={()=>reveal(hints+1)}>
+        {l(`Practice hint ${hints+1} of ${guidance.length}`,`Pista de práctica ${hints+1} de ${guidance.length}`)}
+      </button>}
+    </div>}
+    {percent !== undefined && <div className="worksheet-mastery">
+      <label>
+        <span>{l("Estimated skill mastery", "Dominio estimado de la habilidad")}</span>
+        <meter min={0} max={100} value={percent}>{percent}%</meter>
+        <strong aria-hidden="true">{percent}%</strong>
+      </label>
+      {initial !== undefined && <b className="estimate-change">
+        {l("First try", "Primer intento")} · {Math.round(100 * initial)}% → {percent}%
+      </b>}
+      <p>{l("Only the first valid attempt updates this estimate. Retries are for practice. A few problems can’t establish mastery.", "Solo el primer intento válido actualiza esta estimación. Los reintentos son para practicar. Unos pocos problemas no demuestran dominio.")}</p>
+      {position && <small>{l("Practice progress lasts for this visit.", "El progreso dura esta visita.")}</small>}
+    </div>}
+    {status === "correct" && next && <button className="practice-next" type="button" onClick={next} disabled={disabled}>
+      {l("Try a new problem", "Probar otro problema")}
+    </button>}
+    {status === "correct" && position === 3 && <p className="practice-finish">
+      {l("Three problems complete. How would you explain the rule to a classmate?", "Completaste tres problemas. ¿Cómo explicarías la regla a otra persona?")}
+    </p>}
   </div>;
 }
 
@@ -127,6 +166,7 @@ export function WorksheetTutor({ problem, result, work, apply, disabled = false,
       {l("Likely misconception", "Posible error conceptual")} · <strong>{tr(skills[diagnosis.skill][0])}</strong>
     </> : l("Cause uncertain", "Causa incierta")}</p>
     <p><strong>{tr(result.question)}</strong></p>
+    {!correction?.valid && diagnosis.certainty === "supported" && <VisualHint skill={diagnosis.skill} />}
     {result.hints.slice(0, hints).map(hint => <p key={hint}>{tr(hint)}</p>)}
     {hints < result.hints.length && !correction?.valid && <button type="button" onClick={() => showHints(hints + 1)}>
       {hints ? l("Next hint", "Siguiente pista") : l("Show a hint", "Mostrar una pista")}
@@ -151,16 +191,18 @@ export function WorksheetTutor({ problem, result, work, apply, disabled = false,
         <button className="primary" disabled={busy || disabled || !fix.trim()}>{l("Check correction", "Verificar corrección")}</button>
         {correction?.valid === false && <p role="status">{l("This correction didn’t pass. Revisit the original step and try again.", "La corrección no pasó. Revisa el paso original e inténtalo de nuevo.")}</p>}
       </form>}
-    {practice && <WorksheetPractice practice={practice} status={attempt?.status} disabled={busy || disabled} check={answer => {
+    {practice && <WorksheetPractice skill={diagnosis.certainty === "supported" ? diagnosis.skill : undefined} practice={practice} attempt={attempt} disabled={busy || disabled} check={answer => {
       if (local && localPractice.current) {
         const status = verifyWorksheetAnswer(answer, localPractice.current.answer);
         if (status !== "review") localMastery.current ??= update(initialWorksheetMastery, status === "correct");
         setAttempt({ status, mastery: localMastery.current });
         return;
       }
-      void submit(followUpResult, { action: "follow-up", answer }, setAttempt);
+      void submit(followUpResult, { action: "follow-up", answer }, response =>
+        setAttempt(previous => ({ ...response, mastery: response.mastery ?? previous?.mastery })),
+      );
     }} />}
-    {correction?.valid && (!practice || attempt?.status === "correct") &&
+    {correction?.valid &&
       <button type="button" disabled={disabled} onClick={() => apply(fix, result.index)}>{l("Continue with correction", "Continuar con la corrección")}</button>}
     {result.index + 1 < problem.lines.length && <p>{l("Later steps have not been checked.", "Los pasos posteriores aún no se han revisado.")}</p>}
   </section>;

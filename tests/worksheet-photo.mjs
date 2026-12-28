@@ -85,10 +85,10 @@ try {
   const first = page.getByRole("group", { name: "Problem 1", exact: true });
   const second = page.getByRole("group", { name: "Problem 2", exact: true });
   assert.equal(await first.getByRole("textbox", { name: "Step 3" }).inputValue(), "4x=-12");
-  assert.equal(await second.locator("button[aria-expanded]").getAttribute("aria-expanded"), "false");
-  await first.locator("button[aria-expanded]").press("Enter");
+  assert.equal(await second.locator("button.worksheet-problem-toggle").getAttribute("aria-expanded"), "false");
+  await first.locator("button.worksheet-problem-toggle").press("Enter");
   assert.equal(await first.getByRole("textbox", { name: "Step 3" }).count(), 0);
-  await first.locator("button[aria-expanded]").press("Enter");
+  await first.locator("button.worksheet-problem-toggle").press("Enter");
   assert.equal(await first.getByRole("textbox", { name: "Step 3" }).inputValue(), "4x=-12");
   assert.equal(await first.getByRole("button", { name: "Save to Library" }).count(), 0);
   assert.equal(checks, 0);
@@ -113,8 +113,13 @@ try {
   await page.getByRole("button", { name: "Confirm transcription and check" }).click();
   await first.getByText(/Step 4 correctly/).waitFor();
   await second.getByText("Check step 2", { exact: true }).waitFor();
-  await second.locator("button[aria-expanded]").click();
+  await second.locator("button.worksheet-problem-toggle").click();
   await second.getByText(/First mistake at step 2/).waitFor();
+  const visual = second.getByRole("button", { name: "Visual hint · Undo a move" });
+  assert.equal(await visual.getAttribute("aria-expanded"),"false");
+  await visual.click();
+  assert.ok(await second.locator(".undo-model").isVisible());
+  await visual.click();
   assert.equal(await second.getByRole("textbox", { name: "Step 2", exact: true }).getAttribute("aria-invalid"), "true");
   await second.getByText("This step changes the value of the calculation.").waitFor();
   assert.equal(await second.getByText("Estimate the size first.").count(), 0);
@@ -126,6 +131,7 @@ try {
   await second.getByRole("textbox", { name: "Corrected step" }).fill("9");
   await second.getByRole("button", { name: "Check correction" }).click();
   await second.getByRole("heading", { name: "Try one more" }).waitFor();
+  assert.ok(await second.getByRole("button", { name: "Continue with correction" }).isEnabled());
   await second.getByRole("textbox", { name: "Your answer" }).fill("11");
   await second.getByRole("button", { name: "Check answer" }).click();
   await second.getByText(/Try again. What changed between these lines/).waitFor();

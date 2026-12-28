@@ -16,6 +16,7 @@ import { localMath, useLanguage } from "../locale";
 import { skills } from "../../lib/taxonomy";
 import { Tour } from "../Tour";
 import { Export, Warmup } from "./Tools";
+import { SampleJourney } from "./SampleJourney";
 import { useApi } from "../shared";
 import type { analytics } from "../../lib/db";
 export default function Teacher() {
@@ -24,7 +25,10 @@ export default function Teacher() {
     [data, set] = useState<Awaited<ReturnType<typeof analytics>>>(),
     [items, show] = useState<{ latex: string; question: string }[]>([]);
   useEffect(() => {
-    if (ready) run("teacher/analytics", {}, set);
+    if (!ready) return;
+    set(undefined);
+    show([]);
+    run("teacher/analytics", {}, set);
   }, [ready, code]);
   return (
     <>
@@ -34,7 +38,7 @@ export default function Teacher() {
             <a href="/impact">{l("Explore impact", "Ver impacto")}</a>
           ) : (
             <button
-              disabled={busy}
+              disabled={busy || !data?.rank.length}
               className="primary"
               onClick={() =>
                 run("teacher/warmup", {}, (r) => {
@@ -60,32 +64,7 @@ export default function Teacher() {
           "¿Cuándo necesita ayuda el modelo? Prueba la revisión a ciegas →",
         )}
       </a>
-      {judge && data?.sampleEvent && (
-        <div className="modelNote">
-          <b>
-            {l(
-              "Your walkthrough added one sample diagnosis",
-              "El recorrido añadió un diagnóstico de muestra",
-            )}{" "}
-            · {tr(skills[data.sampleEvent.skill][0])}
-          </b>
-          <p>
-            {data.sampleEvent.resolved
-              ? l(
-                  "The corrected step counts toward self-resolution.",
-                  "La corrección cuenta como autocorrección.",
-                )
-              : l(
-                  "The step is still marked for review.",
-                  "El paso sigue pendiente de revisión.",
-                )}{" "}
-            {l(
-              "This report combines it with synthetic class data. Nothing was saved to a real class.",
-              "Se combina con datos simulados. No se guardó nada en una clase real.",
-            )}
-          </p>
-        </div>
-      )}
+      {judge && data?.sampleEvent && <SampleJourney event={data.sampleEvent} />}
       {data?.temporary && !judge && (
         <small>
           {l(
@@ -94,7 +73,7 @@ export default function Teacher() {
           )}
         </small>
       )}
-      {code === "DEMO" && !judge && (
+      {code === "DEMO" && (!judge || !data?.sampleEvent) && (
         <small>
           {l(
             "Demo class · Includes synthetic submissions",
@@ -139,14 +118,19 @@ export default function Teacher() {
                     [
                       data.total,
                       tr(data.rank[0]?.name || "—"),
-                      data.rate + "%",
+                      data.rate === null ? "—" : data.rate + "%",
                     ][i]
                   }
                 </h2>
+                {i === 2 && <small>{l("Verified corrections among classified mistakes", "Correcciones verificadas entre los errores clasificados")}</small>}
               </section>
             ))}
           </div>
-          <div className="split">
+          {!data.rank.length ? <section className="card">
+            <h2>{data.total === 0 ? l("No work checked this week", "Aún no hay revisiones esta semana") :
+              l("No classified mistakes this week", "No hay errores clasificados esta semana")}</h2>
+            <p>{l("The charts and warm-up appear once a checked step matches a specific pattern.", "Los gráficos y la actividad aparecerán cuando un paso revisado coincida con un patrón específico.")}</p>
+          </section> : <div className="split">
             <section className="card">
               <h2>{l("Top class misconceptions", "Errores frecuentes")}</h2>
               <p>
@@ -171,7 +155,7 @@ export default function Teacher() {
                   />
                   <Bar
                     dataKey="pct"
-                    fill="#4775f6"
+                    fill="var(--blue)"
                     radius={5}
                     barSize={21}
                     label={{
@@ -209,7 +193,8 @@ export default function Teacher() {
                       key={r.skill}
                       dataKey={r.name}
                       name={tr(r.name)}
-                      stroke={["#3864ef", "#0a9983", "#ef9041"][i]}
+                      stroke={["#285b4c", "#41549a", "#aa491b"][i]}
+                      strokeDasharray={["", "7 3", "2 3"][i]}
                       strokeWidth={3}
                       dot={false}
                     />
@@ -217,7 +202,7 @@ export default function Teacher() {
                 </LineChart>
               </ResponsiveContainer>
             </section>
-          </div>
+          </div>}
           {data.rank[0] && (
             <section className="card actionCard mt-5">
               <small>
@@ -239,7 +224,7 @@ export default function Teacher() {
               </b>
             </section>
           )}
-          <section id="warmup" className="card mt-5">
+          {!!data.rank.length && <section id="warmup" className="card mt-5">
             <Warmup
               key={JSON.stringify(items) + es}
               items={items.map((item) => ({
@@ -255,7 +240,7 @@ export default function Teacher() {
             >
               {l("Generate warm-up", "Generar actividad")}
             </button>
-          </section>
+          </section>}
         </>
       )}
     </>
