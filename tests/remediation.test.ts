@@ -10,7 +10,24 @@ import {
   workProof,
 } from "../lib/access";
 import { classify } from "../lib/classifier";
-import { DemoProvider } from "../lib/provider";
+import { DemoProvider, aiApiKey } from "../lib/provider";
+
+test("Gemini key is selected only for the Gemini provider", () => {
+  const before = { provider:process.env.AI_PROVIDER, gemini:process.env.GEMINI_API_KEY, openai:process.env.AI_API_KEY };
+  try {
+    process.env.GEMINI_API_KEY="gemini-test";
+    process.env.AI_API_KEY="openai-test";
+    process.env.AI_PROVIDER="gemini";
+    assert.equal(aiApiKey(),"gemini-test");
+    process.env.AI_PROVIDER="openai";
+    assert.equal(aiApiKey(),"openai-test");
+    process.env.AI_PROVIDER="demo";
+    assert.equal(aiApiKey(),undefined);
+  } finally {
+    for(const [key,value] of Object.entries({AI_PROVIDER:before.provider,GEMINI_API_KEY:before.gemini,AI_API_KEY:before.openai}))
+      if(value===undefined) delete process.env[key]; else process.env[key]=value;
+  }
+});
 import { responses } from "../lib/responses";
 
 test("RC-05 arithmetic operations inside equations keep their own diagnosis", async () => {

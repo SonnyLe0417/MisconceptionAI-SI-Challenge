@@ -2,7 +2,7 @@ import { evaluate } from "../../../lib/evaluation";
 import { sampleEvent } from "../../../lib/tourEvent";
 import { checkGuidance } from "../../../lib/safety";
 import { z } from "zod";
-import { DemoProvider, provider } from "../../../lib/provider";
+import { aiApiKey, DemoProvider, provider } from "../../../lib/provider";
 import { skills } from "../../../lib/taxonomy";
 import {
   record,
@@ -45,7 +45,7 @@ export async function GET(req: Request) {
   try {
     return json({
       member: learningConfigured() ? null : publicMember(memberFor(req)),
-      connected: Boolean(process.env.AI_API_KEY) && durableClassrooms,
+      connected: Boolean(aiApiKey()) && durableClassrooms,
       accounts: learningConfigured(),
     });
   } catch {
@@ -105,7 +105,7 @@ export async function POST(req: Request) {
     if (!publicMode && learningConfigured())
       throw new ApiError(403, "Open this classroom from your account.");
     const member = publicMode ? null : requireMember(req, code, path.startsWith("teacher/"));
-    const connected = Boolean(member && process.env.AI_API_KEY);
+    const connected = Boolean(member && aiApiKey());
     const engine = connected ? provider : new DemoProvider();
     switch (path) {
       case "evaluate":

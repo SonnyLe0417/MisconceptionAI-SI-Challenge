@@ -20,6 +20,12 @@ export const skillId = z
   .int()
   .min(0)
   .max(skills.length - 1);
+export const aiApiKey = () =>
+  process.env.AI_PROVIDER === "gemini"
+    ? process.env.GEMINI_API_KEY
+    : process.env.AI_PROVIDER === "openai"
+      ? process.env.AI_API_KEY
+      : undefined;
 export function guard(skill: number, question = 0) {
   const [, q, ...hints] = skills[skillId.parse(skill)];
   return { question: question === 1 ? "Take another look. " + q : q, hints };
@@ -74,7 +80,7 @@ class RemoteProvider extends DemoProvider {
         method: "POST",
         signal: AbortSignal.timeout(11000),
         headers: {
-          Authorization: "Bearer " + process.env.AI_API_KEY,
+          Authorization: "Bearer " + aiApiKey(),
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
@@ -127,6 +133,6 @@ class RemoteProvider extends DemoProvider {
     return { index: local.index, skill: 16, uncertain: true, ...guard(16) };
   }
 }
-export const provider = process.env.AI_API_KEY
+export const provider = aiApiKey()
   ? new RemoteProvider()
   : new DemoProvider();
