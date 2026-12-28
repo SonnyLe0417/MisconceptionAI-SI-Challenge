@@ -154,6 +154,12 @@ export default function Compare({
         )}
         <a href="/?judge=1">{l("Try the scanner", "Probar el escáner")}</a>
       </div>
+      <p className="compare-limit">
+        {l(
+          "These are prepared synthetic paths. A matching label is a pattern match, not proof of what a student was thinking.",
+          "Estos son caminos sintéticos preparados. Una categoría coincidente no demuestra lo que pensaba un estudiante.",
+        )}
+      </p>
       <section className="card comparisonNotes">
         <h2>
           {l(

@@ -135,6 +135,7 @@ function Shares(){
   const [from,pick]=useState(-1);
   function transfer(index:number){
     if(from===-1) { if(stacks[index]) pick(index); return; }
+    if(from===index) { pick(-1); return; }
     change(stacks.map((count,i)=>count+Number(i===index)-Number(i===from)));
     pick(-1);
   }
@@ -148,7 +149,8 @@ function Shares(){
       </button>)}
     </div>
     <span aria-live="polite" className="share-caption">{from<0 ?
-      l("Choose a starting stack","Elige la pila inicial") : l("Now choose where to put the tile","Elige dónde colocar la ficha")}</span>
+      l("Choose a starting stack","Elige la pila inicial") : l(`Move one tile from stack ${from+1}. Choose a different stack.`,`Mueve una ficha de la pila ${from+1}. Elige otra pila.`)}</span>
+    {from>=0 && <button type="button" className="share-cancel" onClick={()=>pick(-1)}>{l("Cancel move","Cancelar movimiento")}</button>}
   </Prompt>;
 }
 
@@ -156,13 +158,14 @@ function RatioTable(){
   const {l}=useLanguage();
   const [choice,pick]=useState(-1);
   const actions=["+ k","× k","÷ k"];
+  const result=choice<0?"?":choice===0?"b + k":choice===1?"bk":"b / k";
   return <Prompt changed={choice!==-1} matched={choice===1}
     retry={l("Does the second row use the same multiplier as the first?", "¿Se usa el mismo factor en ambas filas?")}
     reflection={l("Both quantities change by the same factor. How does your ratio grow?", "Ambas cantidades cambian por el mismo factor. ¿Cómo cambia tu razón?")}>
     <p>{l("One row is scaled by a factor k. Which move keeps the columns proportional?", "Una fila se multiplica por k. ¿Qué cambio mantiene la proporción de las columnas?")}</p>
     <div className="ratio-model">
       <i>a</i><span>× k →</span><i>ak</i>
-      <i>b</i><span>{actions[choice] ?? "?"} →</span><i>□</i>
+      <i>b</i><span>{actions[choice] ?? "?"} →</span><i>{result}</i>
     </div>
     <Choices options={actions} choice={choice} choose={pick}/>
   </Prompt>;
