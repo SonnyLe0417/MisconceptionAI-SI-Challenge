@@ -897,6 +897,19 @@ export default function Workspace() {
                       "Las imágenes guardadas en Biblioteca son portadas privadas",
                     )}
                   </small>
+                  {!canScan && !canTutor && !judge && !session?.signedIn && (
+                    <div className="image-account-notice" role="note">
+                      <p>
+                        {l(
+                          "Create an account to automatically check uploaded images.",
+                          "Crea una cuenta para revisar automáticamente las imágenes subidas.",
+                        )}{" "}
+                        <a href="/classroom">
+                          {l("Create an account", "Crear una cuenta")}
+                        </a>
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
               <div className="workspace-status">{statusBanner}{notice}</div>
@@ -1081,6 +1094,19 @@ export default function Workspace() {
                     src={image}
                     alt={l("Submitted math", "Trabajo enviado")}
                   />
+                  {!canScan && !canTutor && !judge && (
+                    <div className="image-account-notice" role="note">
+                      <p>
+                        {l(
+                          "This image isn’t being checked — only the typed lines are verified. Create an account to check math directly from uploaded images.",
+                          "Esta imagen no se está revisando; solo se verifican las líneas escritas. Crea una cuenta para revisar matemáticas directamente desde imágenes subidas.",
+                        )}{" "}
+                        <a href="/classroom">
+                          {l("Create an account", "Crear una cuenta")}
+                        </a>
+                      </p>
+                    </div>
+                  )}
                   <div className="actions">
                     {canTutor && !judge && (
                       <button

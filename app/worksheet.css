@@ -975,3 +975,34 @@
     padding: 0;
   }
 }
+.image-account-notice {
+  margin: 12px 0;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border: 1px solid #b68020;
+  background: #fef6e4;
+  color: #5c3d08;
+  font-size: 14px;
+  line-height: 1.5;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.image-account-notice p {
+  margin: 0;
+  color: inherit;
+}
+.image-account-notice a {
+  color: #1f4d39;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  white-space: nowrap;
+}
+.contrast .image-account-notice {
+  background: white;
+  color: black;
+  border: 2px solid black;
+}
+.contrast .image-account-notice a {
+  color: #00166f;
+}
