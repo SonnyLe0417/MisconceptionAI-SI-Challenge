@@ -2,7 +2,7 @@
 
 import { useEffect, useId, useRef, useState } from "react";
 import { z } from "zod";
-import { ArrowDown, ArrowUp, Camera, ChevronDown, Crop, Ellipsis, Plus, RotateCw, ScanLine, Upload } from "lucide-react";
+import { ArrowDown, ArrowUp, Camera, ChevronDown, Crop, Ellipsis, Plus, RotateCw, ScanLine, Sparkles, Upload } from "lucide-react";
 import { labelLength, lineLength, lineLimit, problemLimit, scanBudget, worksheetProblems, worksheetResult, type Problem, type ScanBudget, type WorksheetResult } from "../lib/worksheet";
 import { WorksheetTutor } from "./WorksheetTutor";
 import { dataUrlToBlob, decodeImage, prepareLibraryCover } from "../lib/image";
@@ -47,11 +47,12 @@ async function editPhoto(source: string, { top, right, bottom, left }: typeof ze
   }
 }
 
-export function WorksheetPhoto({ image, replace, retake, student }: {
+export function WorksheetPhoto({ image, replace, retake, student, onUseGuidedTutor }: {
   image: string;
   replace: () => void;
   retake: () => void;
   student: boolean;
+  onUseGuidedTutor?: (photo: string) => void;
 }) {
   const { es, l } = useLanguage();
   const [photo, setPhoto] = useState(image);
@@ -284,6 +285,7 @@ export function WorksheetPhoto({ image, replace, retake, student }: {
             {available === false && <p>{l("Automatic scanning is unavailable. You can still enter your work.", "El escaneo automático no está disponible. Aún puedes escribir tu trabajo.")}</p>}
             <div className="worksheet-actions">
               <button className="primary" onClick={() => void submit("scan")} disabled={!available || !budget?.remaining || !!active || cropping}><ScanLine />{active === "scan" ? l("Scanning…", "Escaneando…") : l("Scan worksheet", "Escanear hoja")}</button>
+              {onUseGuidedTutor && <button type="button" onClick={() => onUseGuidedTutor(photo)} disabled={!!active || cropping}><Sparkles />{l("Solve with guided AI tutor", "Resolver con tutor IA guiado")}</button>}
               {(available === false || budget?.remaining === 0) && <button onClick={() => { setAvailable(undefined); setRefresh(value => value + 1); }}>{l("Refresh scan allowance", "Actualizar escaneos disponibles")}</button>}
             </div>
           </div>
@@ -321,7 +323,12 @@ export function WorksheetPhoto({ image, replace, retake, student }: {
                   <option value="other">{l("Other math", "Otro tipo de matemáticas")}</option>
                 </select>
               </label>
-              {problem.kind !== "single" && !result && <p>{l("Outside the current checker", "Fuera del alcance del verificador")}</p>}
+              {problem.kind !== "single" && !result && (
+                <div className="worksheet-actions">
+                  <p>{l("Outside the current checker", "Fuera del alcance del verificador")}</p>
+                  {onUseGuidedTutor && <button type="button" onClick={() => onUseGuidedTutor(photo)} disabled={!!active || cropping}><Sparkles />{l("Ask AI tutor to teach this →", "Pedir al tutor IA que lo enseñe →")}</button>}
+                </div>
+              )}
               <div className="worksheet-lines">
                 {problem.lines.map((line, i) => {
                   const step = i + 1;
@@ -369,6 +376,9 @@ export function WorksheetPhoto({ image, replace, retake, student }: {
                 <WorksheetTutor problem={{ kind: problem.kind, label: problem.label, lines: problem.lines }} result={result}
                   disabled={!!active} local={!student}
                   apply={(math, i) => updateLine(index, i, { math, unreadable: false })} />
+                {result.status === "outside" && onUseGuidedTutor && (
+                  <button type="button" onClick={() => onUseGuidedTutor(photo)} disabled={!!active || cropping}><Sparkles />{l("Ask AI tutor to teach this →", "Pedir al tutor IA que lo enseñe →")}</button>
+                )}
                 {student && result.status !== "review" && problem.lines.every(line => !line.unreadable && line.math.trim()) &&
                   (savedCopies[index] ? <a href={"/library/" + encodeURIComponent(savedCopies[index])}>{l("View in Library", "Ver en Biblioteca")}</a> :
                     <button disabled={saving !== undefined} onClick={() => void save(index)}>{saving === index ? l("Saving…", "Guardando…") : l("Save to Library", "Guardar en Biblioteca")}</button>)}

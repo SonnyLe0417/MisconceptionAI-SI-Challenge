@@ -940,8 +940,36 @@ export default function Workspace() {
       {worksheetPhoto !== undefined && image ? (
         <>
           <div className="workspace-status">{statusBanner}{notice}</div>
-          <WorksheetPhoto key={worksheetPhoto} image={image} replace={() => file.current?.click()}
-            retake={() => void capture()} student={session?.profile?.role === "student"} />
+          <WorksheetPhoto
+            key={worksheetPhoto}
+            image={image}
+            replace={() => file.current?.click()}
+            retake={() => void capture()}
+            student={session?.profile?.role === "student"}
+            onUseGuidedTutor={(photo) => {
+              setWorksheetPhoto(undefined);
+              pic(photo);
+              setBoardProblem(null);
+              pick(-1);
+              extracted([]);
+              setScanMeta(undefined);
+              setGuidedStage("confirm");
+              setConfirmedProblem("");
+              setProblemDraft("");
+              setDetectedQuestions([]);
+              setSelectedQuestionIdx(null);
+              setScratchpad("");
+              setImageType("problem_only");
+              setUploadedWorkDraft("");
+              setStartScaffold(null);
+              setHadPriorErrorTopic(null);
+              setFixedBanner(null);
+              setShowOriginalPhoto(false);
+              setSolveWithBoard(false);
+              setWork([]);
+              transcribeImage(photo);
+            }}
+          />
         </>
       ) : guidedStage === "confirm" && image ? (
         <>
