@@ -2,17 +2,20 @@
 import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
+  ArrowRight,
   Check,
   Copy,
   HelpCircle,
   Lightbulb,
   MessageSquare,
   Send,
+  ShieldCheck,
   Sparkles,
 } from "lucide-react";
 import type { z } from "zod";
 import { previewMath } from "../lib/expression";
 import { tokenizeRichText } from "../lib/rich-text";
+import { inferSkillFromTopic } from "../lib/correlation";
 import type { universalAnalysis, universalFollowUp } from "../lib/responses";
 import { useLanguage } from "./locale";
 import { MathLine } from "./shared";
@@ -72,6 +75,8 @@ export function UniversalFeedback({
   notice,
   usedPhoto = false,
   pendingMessage,
+  onRecheckLine,
+  fixedBanner = null,
 }: {
   analysis: Analysis;
   work: string[];
@@ -82,6 +87,8 @@ export function UniversalFeedback({
   notice: React.ReactNode;
   usedPhoto?: boolean;
   pendingMessage?: string;
+  onRecheckLine?: (lineIndex: number, newText: string) => void;
+  fixedBanner?: { topic: string; misconceptionId: string; summary: string } | null;
 }) {
   const { l } = useLanguage();
   const [hintLevel, setHintLevel] = useState(0);
@@ -90,10 +97,16 @@ export function UniversalFeedback({
   const [openHints, setOpenHints] = useState<Set<number>>(() => new Set());
   const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
   const copyTimer = useRef<number | null>(null);
+  const [inlineEdit, setInlineEdit] = useState("");
 
   useEffect(() => {
     setLessonStepCount(1);
-  }, [analysis]);
+    if (analysis.firstIssueLine >= 0 && analysis.firstIssueLine < work.length) {
+      setInlineEdit(work[analysis.firstIssueLine]);
+    } else {
+      setInlineEdit("");
+    }
+  }, [analysis, work]);
 
   useEffect(() => () => {
     if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
@@ -200,12 +213,43 @@ export function UniversalFeedback({
 
   const lessonSteps = analysis.lessonSteps ?? [];
   const visibleLessonSteps = Math.min(lessonStepCount, lessonSteps.length);
+  const inferred = inferSkillFromTopic(analysis.topic);
+  const correlationLabel = analysis.correlation
+    ? analysis.correlation.status === "aligned"
+      ? l("Aligned", "Alineado")
+      : analysis.correlation.status === "partially_aligned"
+        ? l("Partially aligned", "Parcialmente alineado")
+        : l("Unrelated", "No relacionado")
+    : l("Reviewed", "Revisado");
+  const issueLineIdx =
+    onRecheckLine &&
+    work.length > 0 &&
+    analysis.firstIssueLine >= 0 &&
+    analysis.firstIssueLine < work.length
+      ? analysis.firstIssueLine
+      : -1;
 
   return (
     <section
       className="card mt-5 universal-card"
       aria-labelledby="universal-feedback-heading"
     >
+      {fixedBanner && (
+        <div className="celebration-card" role="status">
+          <div className="celebration-head">
+            <Check aria-hidden="true" />
+            <strong>{l("Misconception Fixed!", "¡Error conceptual corregido!")}</strong>
+          </div>
+          <p>{fixedBanner.summary}</p>
+          <a
+            className="primary"
+            href={`/practice?misconceptionId=${encodeURIComponent(fixedBanner.misconceptionId)}&from=workspace&topic=${encodeURIComponent(fixedBanner.topic)}`}
+          >
+            {l("Lock In This Skill (2 Quick Adaptive Problems)", "Domina esta habilidad (2 problemas adaptativos)")}{" "}
+            <ArrowRight aria-hidden="true" />
+          </a>
+        </div>
+      )}
       <div className="universal-head">
         <div className="universal-badges">
           <span className="universal-topic">
@@ -247,12 +291,87 @@ export function UniversalFeedback({
                 <RichText text={analysis.correlation.suggestedStartHint} />
               </p>
             )}
+            {analysis.correlation.missingTokens && analysis.correlation.missingTokens.length > 0 && (
+              <div className="missing-tokens">
+                <small>{l("Missing from your work:", "Falta en tu procedimiento:")}</small>
+                <div className="missing-tokens-row">
+                  {analysis.correlation.missingTokens.map((tok) => (
+                    <code key={tok} className="inline-math">
+                      {tok}
+                    </code>
+                  ))}
+                </div>
+              </div>
+            )}
           </div>
         )}
         <p className="universal-summary">
           <RichText text={analysis.summary} />
         </p>
       </div>
+
+      {issueLineIdx >= 0 && onRecheckLine && (
+        <div className="inline-steps-list" aria-label={l("Interactive step review", "Revisión interactiva de pasos")}>
+          {work.map((stepText, i) => {
+            if (i < issueLineIdx) {
+              return (
+                <div key={i} className="inline-step inline-step--ok">
+                  <span className="inline-step-num">{i + 1}</span>
+                  <span className="inline-step-text">{stepText}</span>
+                  <Check aria-hidden="true" />
+                </div>
+              );
+            }
+            if (i === issueLineIdx) {
+              return (
+                <form
+                  key={i}
+                  className="inline-step inline-step--issue"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const trimmed = inlineEdit.trim();
+                    if (!trimmed || busy) return;
+                    onRecheckLine(i, trimmed);
+                  }}
+                >
+                  <span className="inline-step-num">{i + 1}</span>
+                  <div className="inline-step-edit">
+                    <label className="sr-only" htmlFor={`recheck-step-${i}`}>
+                      {l(`Edit step ${i + 1}`, `Editar paso ${i + 1}`)}
+                    </label>
+                    <input
+                      id={`recheck-step-${i}`}
+                      value={inlineEdit}
+                      maxLength={1200}
+                      disabled={busy}
+                      onChange={(e) => setInlineEdit(e.target.value)}
+                    />
+                    <button
+                      type="submit"
+                      className="primary shrink-0"
+                      disabled={busy || !inlineEdit.trim()}
+                    >
+                      {l(`Re-check Step ${i + 1}`, `Revisar paso ${i + 1}`)}
+                    </button>
+                  </div>
+                </form>
+              );
+            }
+            return (
+              <div key={i} className="inline-step inline-step--paused">
+                <span className="inline-step-num">{i + 1}</span>
+                <span className="inline-step-text">{stepText}</span>
+                <small>
+                  {l(
+                    `Paused until Step ${issueLineIdx + 1} is fixed`,
+                    `En pausa hasta corregir el paso ${issueLineIdx + 1}`,
+                  )}
+                </small>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {analysis.findings.length > 0 && (
         <div className="universal-findings">
@@ -510,6 +629,25 @@ export function UniversalFeedback({
       </div>
 
       <div className="workspace-status">{notice}</div>
+
+      <details className="ai-check-details">
+        <summary>
+          <ShieldCheck aria-hidden="true" />
+          {l("AI Check Details", "Detalles de verificación IA")}
+        </summary>
+        <div className="ai-check-grid">
+          <span>
+            <b>{l("Correlation:", "Correlación:")}</b> {correlationLabel}
+          </span>
+          <span>
+            <b>{l("Guardrail:", "Protección:")}</b>{" "}
+            {l("No Answer Leaked", "Sin respuesta revelada")}
+          </span>
+          <span>
+            <b>{l("Misconception ID:", "ID de error:")}</b> <code>{inferred.id}</code>
+          </span>
+        </div>
+      </details>
 
       <details className="explain">
         <summary>

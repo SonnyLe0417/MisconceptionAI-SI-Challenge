@@ -22,6 +22,7 @@ import {
   extractJsonContent,
   looksOutsideExactMath,
   parseScanLines,
+  parseScanResult,
   provider,
 } from "../lib/provider";
 import { universalAnalysis } from "../lib/responses";
@@ -29,7 +30,7 @@ import { tokenizeRichText } from "../lib/rich-text";
 import { topics } from "../lib/topics";
 import { WHITEBOARD_LESSONS, type BoardGuide } from "../lib/whiteboard-lessons";
 import { requestOrigin, safeNextPath } from "../lib/learning-server";
-import { detectObviousMismatch, splitNumberedQuestions } from "../lib/correlation";
+import { detectObviousMismatch, extractMissingTokens, inferSkillFromTopic, splitNumberedQuestions } from "../lib/correlation";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -561,6 +562,16 @@ test("splitNumberedQuestions extracts multiple numbered problems and ignores sin
   assert.match(questions[0].text, /f\(3\) = 10/);
   assert.equal(questions[3].number, 4);
   assert.match(questions[3].text, /115\.50/);
+
+  // Must NOT falsely split "... f(8) = 7. Find ..." into Question 7!
+  const tricky = splitNumberedQuestions([
+    "1. Geometric sequence: f(3) = 10 and f(8) = 7. Find the common ratio.",
+    "2. Ants count: 2400, 1920, 1536. Find Figure 0.",
+  ]);
+  assert.equal(tricky.length, 2);
+  assert.equal(tricky[0].number, 1);
+  assert.match(tricky[0].text, /Find the common ratio/);
+  assert.equal(tricky[1].number, 2);
 });
 
 test("detectObviousMismatch flags unrelated arithmetic against word problems without false positives", () => {
@@ -577,4 +588,63 @@ test("detectObviousMismatch flags unrelated arithmetic against word problems wit
   assert.equal(detectObviousMismatch(wordProblem, ["f(3) = 10", "f(8) = 7"]), null);
   assert.equal(detectObviousMismatch(wordProblem, ["2400 - 1920 = 480"]), null);
   assert.equal(detectObviousMismatch("Compute 2 + 3", ["2 + 3 = 5"]), null);
+});
+
+test("extractMissingTokens highlights concrete problem givens missing from student work", () => {
+  const missing = extractMissingTokens(
+    "1. Geometric sequence: f(3) = 10 and f(8) = 7. Find the common ratio.",
+    ["2 + 2 = 4", "2 + 3 = 5"],
+  );
+  assert.ok(missing.includes("f(3)"));
+  assert.ok(missing.includes("f(8)"));
+  assert.ok(missing.includes("10"));
+  assert.ok(missing.includes("7"));
+  const partial = extractMissingTokens(
+    "1. Geometric sequence: f(3) = 10 and f(8) = 7.",
+    ["f(3) = 10"],
+  );
+  assert.ok(!partial.includes("f(3)"));
+  assert.ok(partial.includes("f(8)"));
+});
+
+test("inferSkillFromTopic maps misconception labels cleanly", () => {
+  assert.equal(inferSkillFromTopic("Distribution").id, "MC-DISTRIBUTION");
+  assert.equal(inferSkillFromTopic("Adding fractions").id, "MC-FRACTIONS");
+  assert.equal(inferSkillFromTopic("Pythagorean geometry").id, "MC-GEOMETRY");
+  assert.equal(inferSkillFromTopic("MC-NEGATIVE-SIGNS").id, "MC-NEGATIVE-SIGNS");
+});
+
+test("parseScanResult preserves imageType, problemText, and studentSteps", () => {
+  const parsed = parseScanResult({
+    lines: [{ latex: "2x+4=10" }, { latex: "2x=14" }],
+    topic: "Linear equations",
+    kind: "steps",
+    imageType: "problem_with_work",
+    problemText: "Solve 2x + 4 = 10",
+    studentSteps: ["2x + 4 = 10", "2x = 14"],
+  });
+  assert.equal(parsed.imageType, "problem_with_work");
+  assert.equal(parsed.problemText, "Solve 2x + 4 = 10");
+  assert.deepEqual(parsed.studentSteps, ["2x + 4 = 10", "2x = 14"]);
+
+  const derived = parseScanResult({
+    problemText: "1. Solve 2x=6\n2. Solve 3x=9",
+    imageType: "problem_only",
+  });
+  assert.deepEqual(derived.lines, [
+    { latex: "1. Solve 2x=6" },
+    { latex: "2. Solve 3x=9" },
+  ]);
+
+  const strLines = parseScanResult({ lines: ["2x + 3 = 11", "2x = 8"] });
+  assert.deepEqual(strLines.lines, [
+    { latex: "2x + 3 = 11" },
+    { latex: "2x = 8" },
+  ]);
+
+  const qLines = parseScanResult({ questions: [{ text: "1. Find x" }] });
+  assert.deepEqual(qLines.lines, [{ latex: "1. Find x" }]);
+
+  assert.throws(() => parseScanResult(null));
+  assert.throws(() => parseScanResult({}));
 });

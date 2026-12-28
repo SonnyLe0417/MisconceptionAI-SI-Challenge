@@ -1,10 +1,10 @@
 import { diagnoseChange } from "./classifier";
-import { detectObviousMismatch } from "./correlation";
+import { detectObviousMismatch, extractMissingTokens } from "./correlation";
 import { z } from "zod";
 import { MathInputError, equationSignature } from "./expression";
 import { equivalentSignatures } from "./math";
 import { looksOutsideExactMath } from "./provider-shared";
-import { universalAnalysis, universalFollowUp } from "./responses";
+import { hintStartSchema, universalAnalysis, universalFollowUp } from "./responses";
 import { splitStep, stepReader, variableNames, verifyCorrection } from "./steps";
 import { skills } from "./taxonomy";
 export { looksOutsideExactMath };
@@ -13,6 +13,9 @@ export type ScanResult = {
   lines: ScanLine[];
   topic?: string;
   kind?: "steps" | "problem";
+  imageType?: "problem_only" | "problem_with_work";
+  problemText?: string;
+  studentSteps?: string[];
 };
 export type UniversalAnalysis = z.infer<typeof universalAnalysis>;
 export type UniversalFollowUp = z.infer<typeof universalFollowUp>;
@@ -82,8 +85,77 @@ export function parseScanLines(raw: unknown): ScanLine[] {
   }
   return result;
 }
+function normalizeFlexibleItem(entry: unknown): ScanLine | null {
+  if (typeof entry === "string") {
+    const latex = cleanLatex(entry);
+    if (!latex) return null;
+    if (latex.length > 1200) throw Error("Provider returned an overly long scan line");
+    return { latex };
+  }
+  if (!entry || typeof entry !== "object") return null;
+  const obj = entry as Record<string, unknown>;
+  const rawText =
+    typeof obj.latex === "string"
+      ? obj.latex
+      : typeof obj.text === "string"
+        ? obj.text
+        : null;
+  if (rawText === null) return null;
+  const latex = cleanLatex(rawText);
+  if (!latex) return null;
+  if (latex.length > 1200) throw Error("Provider returned an overly long scan line");
+  const line: ScanLine = { latex };
+  if (typeof obj.confidence === "number" && Number.isFinite(obj.confidence)) {
+    if (obj.confidence >= 0 && obj.confidence <= 1) line.confidence = obj.confidence;
+    else if (obj.confidence > 1 && obj.confidence <= 100) line.confidence = obj.confidence / 100;
+  }
+  return line;
+}
+
+function extractFlexibleLines(raw: unknown): ScanLine[] | null {
+  const fromArray = (arr: unknown[]): ScanLine[] | null => {
+    if (arr.length > 20) throw Error("Provider returned too many scan lines");
+    const out: ScanLine[] = [];
+    for (const entry of arr) {
+      const normalized = normalizeFlexibleItem(entry);
+      if (normalized) out.push(normalized);
+    }
+    return out.length || arr.length === 0 ? out : null;
+  };
+  if (Array.isArray(raw)) return fromArray(raw);
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  if (Array.isArray(obj.lines)) return fromArray(obj.lines);
+  if (Array.isArray(obj.problems)) return fromArray(obj.problems);
+  if (Array.isArray(obj.questions)) return fromArray(obj.questions);
+  const textFallback =
+    typeof obj.problemText === "string" && obj.problemText.trim()
+      ? obj.problemText
+      : typeof obj.text === "string" && obj.text.trim()
+        ? obj.text
+        : null;
+  if (textFallback) {
+    return textFallback
+      .split(/\r?\n+/)
+      .map((s) => cleanLatex(s))
+      .filter(Boolean)
+      .slice(0, 20)
+      .map((latex) => ({ latex: latex.slice(0, 1200) }));
+  }
+  return null;
+}
+
 export function parseScanResult(raw: unknown): ScanResult {
-  const lines = parseScanLines(raw);
+  const flexible = extractFlexibleLines(raw);
+  const lines = flexible ?? parseScanLines(raw);
+  const problemText =
+    raw &&
+    typeof raw === "object" &&
+    "problemText" in raw &&
+    typeof raw.problemText === "string" &&
+    raw.problemText.trim()
+      ? raw.problemText.trim().slice(0, 3000)
+      : undefined;
   const out: ScanResult = { lines };
   if (raw && typeof raw === "object") {
     if ("topic" in raw && typeof raw.topic === "string" && raw.topic.trim()) {
@@ -91,6 +163,23 @@ export function parseScanResult(raw: unknown): ScanResult {
     }
     if ("kind" in raw && (raw.kind === "steps" || raw.kind === "problem")) {
       out.kind = raw.kind;
+    }
+    if (
+      "imageType" in raw &&
+      (raw.imageType === "problem_only" || raw.imageType === "problem_with_work")
+    ) {
+      out.imageType = raw.imageType;
+    }
+    if (problemText) {
+      out.problemText = problemText;
+    }
+    if ("studentSteps" in raw && Array.isArray(raw.studentSteps)) {
+      const steps = raw.studentSteps
+        .filter((s): s is string => typeof s === "string")
+        .map((s) => cleanLatex(s))
+        .filter(Boolean)
+        .slice(0, 20);
+      if (steps.length) out.studentSteps = steps;
     }
   }
   return out;
@@ -248,7 +337,7 @@ class RemoteProvider extends DemoProvider {
     return parseScanResult(
       await this.call(
         process.env.VISION_MODEL,
-        'Transcribe ONLY visible math work actually present in this image in reading order as JSON {lines:[{latex,confidence}],topic,kind}. Never fabricate, guess, or invent equations that are not visible in the photo (for example, never output placeholder lines like 2+2=4). This may be a dense printed multi-question worksheet, textbook page, or photo of a screen with moiré patterns, covering arithmetic, algebra, quadratics, systems, inequalities, functions, piecewise rules, sequences, geometry, trigonometry, probability, statistics, calculus, proofs, or word problems/reflections. For short equation steps, return one step per line with plain math text (no $ delimiters, e.g. 4(x+3)=28 or 1/2+1/3). For numbered questions, word problems, or multi-part paragraphs, keep each numbered question verbatim as one clean item per question/part (max 1100 chars per item), preserving every number, equation, sign, domain, and student mistake accurately. If parts are truly unreadable, omit them instead of inventing math. Omit student names, dates, and page headers. Report per-line confidence from 0 to 1. Set kind to "steps" for pure equation/expression lines or "problem" for word problems/mixed text. Set topic to a short label (e.g. "Sequences & Functions", "Distribution").',
+        'Transcribe ONLY visible math work actually present in this image in reading order as JSON {lines:[{latex,confidence}],topic,kind,imageType,problemText,studentSteps}. Never fabricate, guess, or invent equations that are not visible in the photo (for example, never output placeholder lines like 2+2=4). This may be a dense printed multi-question worksheet, textbook page, or photo of a screen with moiré patterns, covering arithmetic, algebra, quadratics, systems, inequalities, functions, piecewise rules, sequences, geometry, trigonometry, probability, statistics, calculus, proofs, or word problems/reflections. For short equation steps, return one step per line with plain math text (no $ delimiters, e.g. 4(x+3)=28 or 1/2+1/3). For numbered questions, word problems, or multi-part paragraphs, keep each numbered question verbatim as one clean item per question/part (max 1100 chars per item), preserving every number, equation, sign, domain, and student mistake accurately. If parts are truly unreadable, omit them instead of inventing math. Omit student names, dates, and page headers. Report per-line confidence from 0 to 1. Set kind to "steps" for pure equation/expression lines or "problem" for word problems/mixed text. Set imageType to "problem_with_work" ONLY if the photo visibly shows a student attempt/solution steps separate from the prompt; otherwise set imageType to "problem_only". When imageType is "problem_with_work", set problemText to the question statement and studentSteps to an array of the student\'s attempted lines. Set topic to a short label (e.g. "Sequences & Functions", "Distribution").',
         {},
         image,
         { timeoutMs: 24000 },
@@ -277,6 +366,26 @@ class RemoteProvider extends DemoProvider {
       if (Array.isArray(obj.lessonSteps) && obj.lessonSteps.length > 6) obj.lessonSteps = obj.lessonSteps.slice(0, 6);
     }
     return universalAnalysis.parse(raw);
+  }
+  async hintStart(
+    confirmedProblem: string,
+    language: "en" | "es" = "en",
+  ): Promise<z.infer<typeof hintStartSchema>> {
+    const langNote = language === "es" ? "Respond entirely in Spanish." : "Respond in English.";
+    const raw = await this.call(
+      process.env.CLASSIFIER_MODEL,
+      `You are MisconceptionAI helping a student who is stuck on Step 1 of a math problem. ${langNote}
+STRICT NO-ANSWER-LEAKAGE RULE: NEVER write the final equation, NEVER plug in numbers to compute anything, and NEVER reveal or hint at the numerical answer.
+Return strictly valid JSON matching {prompt:string,givensQuestion:string,goalQuestion:string,firstMoveTip:string}.
+- prompt: warm 1-sentence encouragement to break the problem down.
+- givensQuestion: ask the student which given values or facts appear in the problem.
+- goalQuestion: ask what exact quantity or expression the question wants them to find.
+- firstMoveTip: a tiny conceptual move (no equation, no answer) to get them writing their very first line.`,
+      { confirmedProblem },
+      undefined,
+      { timeoutMs: 12000, allowSolutions: false },
+    );
+    return hintStartSchema.parse(raw);
   }
   async checkSteps(
     confirmedProblem: string,
@@ -316,6 +425,7 @@ Return strictly valid JSON matching {correlation:{status:"aligned"|"partially_al
       if (Array.isArray(obj.lessonSteps) && obj.lessonSteps.length > 6) obj.lessonSteps = obj.lessonSteps.slice(0, 6);
     }
     const parsed = universalAnalysis.parse(raw);
+    const missingTokens = extractMissingTokens(confirmedProblem, studentWork);
     if (obviousMismatch && (!parsed.correlation || parsed.correlation.status === "aligned" || parsed.status === "correct")) {
       return {
         ...parsed,
@@ -329,6 +439,21 @@ Return strictly valid JSON matching {correlation:{status:"aligned"|"partially_al
               : obviousMismatch.reason,
           suggestedStartHint:
             parsed.correlation?.suggestedStartHint ?? obviousMismatch.suggestedStartHint,
+          ...(missingTokens.length ? { missingTokens } : {}),
+        },
+      };
+    }
+    if (
+      parsed.correlation &&
+      parsed.correlation.status !== "aligned" &&
+      !parsed.correlation.missingTokens?.length &&
+      missingTokens.length
+    ) {
+      return {
+        ...parsed,
+        correlation: {
+          ...parsed.correlation,
+          missingTokens,
         },
       };
     }

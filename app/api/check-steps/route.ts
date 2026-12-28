@@ -7,7 +7,7 @@ import {
   reservePublicTutor,
   sameOrigin,
 } from "../../../lib/access";
-import { detectObviousMismatch } from "../../../lib/correlation";
+import { detectObviousMismatch, extractMissingTokens } from "../../../lib/correlation";
 import { reserveAi } from "../../../lib/db";
 import { MathInputError } from "../../../lib/expression";
 import { learningConfigured } from "../../../lib/learning-server";
@@ -69,6 +69,7 @@ export async function POST(req: Request) {
             suggestedStartHint: es
               ? "Vuelve a leer el problema confirmado arriba y escribe primero los datos o la relación dada."
               : mismatch.suggestedStartHint,
+            missingTokens: extractMissingTokens(confirmedProblem, studentWork),
           },
           findings: [
             {

@@ -44,7 +44,9 @@ export async function POST(req: Request) {
         lines: [{ latex: "4(x + 3) = 28" }],
         topic: "Distribution (Tour)",
         kind: "problem",
+        imageType: "problem_only",
         questions: [],
+        detectedProblems: [],
         demoFallback: true,
       });
     }
@@ -59,7 +61,9 @@ export async function POST(req: Request) {
         ],
         topic: "Distribution (Demo)",
         kind: "problem",
+        imageType: "problem_only",
         questions: [],
+        detectedProblems: [],
         demoFallback: true,
       });
     }
@@ -73,10 +77,15 @@ export async function POST(req: Request) {
     else reservePublicScan(req);
 
     const result = await provider.scanWithMeta(image);
-    const questions = splitNumberedQuestions(result.lines.map((l) => l.latex));
+    const sourceLines = result.problemText?.trim()
+      ? result.problemText.split(/\r?\n/)
+      : result.lines.map((l) => l.latex);
+    const questions = splitNumberedQuestions(sourceLines);
     return json({
       ...result,
+      imageType: result.imageType ?? "problem_only",
       questions,
+      detectedProblems: questions.map((q) => ({ number: String(q.number), text: q.text })),
     });
   } catch (e) {
     if (e instanceof ApiError) {

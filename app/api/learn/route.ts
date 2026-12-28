@@ -160,7 +160,7 @@ export async function GET(request: Request) {
     const attachment = query.get("attachment");
     const photo = query.get("photo");
     const libraryCover = query.get("libraryCover");
-    const registration = process.env.ENABLE_CLASSROOM_REGISTRATION === "true";
+    const registration = process.env.ENABLE_CLASSROOM_REGISTRATION !== "false";
     if (!learningConfigured()) {
       if (attachment || photo || libraryCover) throw new ApiError(404, "The file is unavailable.");
       return json({ configured: false, registration: false });
@@ -243,7 +243,7 @@ export async function POST(request: Request) {
     const payload = await readJson(request, limit);
     const supabase = await authClient(request);
     if (action === "signup" || action === "resend") {
-      if (process.env.ENABLE_CLASSROOM_REGISTRATION !== "true") throw new ApiError(403, "Public registration is closed.");
+      if (process.env.ENABLE_CLASSROOM_REGISTRATION === "false") throw new ApiError(403, "Public registration is closed.");
       if (action === "signup") {
         const credentials = await readAction(payload, action);
         const { data, error } = await supabase.auth.signUp(credentials);

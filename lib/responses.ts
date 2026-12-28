@@ -9,6 +9,13 @@ export const correlationSchema = z.object({
   status: z.enum(["aligned", "partially_aligned", "unrelated"]),
   reason: z.string().trim().min(1).max(600),
   suggestedStartHint: z.string().trim().min(1).max(320).optional(),
+  missingTokens: z.array(z.string().max(40)).max(8).optional(),
+});
+export const hintStartSchema = z.object({
+  prompt: z.string().min(1).max(600),
+  givensQuestion: z.string().min(1).max(400),
+  goalQuestion: z.string().min(1).max(400),
+  firstMoveTip: z.string().min(1).max(400),
 });
 export const universalFinding = z.object({
   line: z.int().min(0).max(19).optional(),
@@ -94,11 +101,19 @@ export const responses = {
       .max(20),
     topic: z.string().max(140).optional(),
     kind: z.enum(["steps", "problem"]).optional(),
+    imageType: z.enum(["problem_only", "problem_with_work"]).optional(),
+    problemText: z.string().max(3000).optional(),
+    studentSteps: z.array(line).max(20).optional(),
     questions: z
       .array(z.object({ number: z.int().min(1).max(50), text: z.string().max(2400) }))
       .max(20),
+    detectedProblems: z
+      .array(z.object({ number: z.string().max(10), text: z.string().max(2400) }))
+      .max(20)
+      .optional(),
     demoFallback: z.boolean().optional(),
   }),
+  "hint-start": hintStartSchema,
   tutor: universalAnalysis,
   "check-steps": universalAnalysis,
   "tutor-followup": universalFollowUp,

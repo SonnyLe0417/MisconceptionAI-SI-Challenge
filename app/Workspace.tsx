@@ -42,7 +42,8 @@ import { checkWorksheetProblem } from "../lib/worksheet-check";
 import { answerRound, initialWorksheetMastery, practiceRound, type PracticeRound } from "../lib/worksheet-practice";
 import { UniversalFeedback, type TutorMessage } from "./UniversalFeedback";
 import { looksOutsideExactMath } from "../lib/provider-shared";
-import { universalAnalysis, universalFollowUp } from "../lib/responses";
+import { inferSkillFromTopic } from "../lib/correlation";
+import { hintStartSchema, universalAnalysis, universalFollowUp } from "../lib/responses";
 import { tier } from "../lib/bkt";
 import type { z } from "zod";
 import "./worksheet.css";
@@ -182,6 +183,11 @@ export default function Workspace() {
   const [problemDraft, setProblemDraft] = useState("");
   const [confirmedProblem, setConfirmedProblem] = useState("");
   const [scratchpad, setScratchpad] = useState("");
+  const [imageType, setImageType] = useState<"problem_only" | "problem_with_work">("problem_only");
+  const [uploadedWorkDraft, setUploadedWorkDraft] = useState("");
+  const [startScaffold, setStartScaffold] = useState<z.infer<typeof hintStartSchema> | null>(null);
+  const [hadPriorErrorTopic, setHadPriorErrorTopic] = useState<string | null>(null);
+  const [fixedBanner, setFixedBanner] = useState<{ topic: string; misconceptionId: string; summary: string } | null>(null);
   const [showOriginalPhoto, setShowOriginalPhoto] = useState(false);
   const [solveWithBoard, setSolveWithBoard] = useState(false);
   const scratchpadRef = useRef<HTMLTextAreaElement>(null);
@@ -578,6 +584,9 @@ export default function Workspace() {
     run("transcribe", { image: url }, (r) => {
       extracted(r.lines);
       setScanMeta(r.topic || r.kind ? { topic: r.topic, kind: r.kind } : undefined);
+      setImageType(r.imageType === "problem_with_work" ? "problem_with_work" : "problem_only");
+      const uploadedAttempt = (r.studentSteps ?? []).map((s) => s.trim()).filter(Boolean);
+      setUploadedWorkDraft(uploadedAttempt.join("\n"));
       const questions = r.questions ?? [];
       setDetectedQuestions(questions);
       if (questions.length >= 2) {
@@ -585,7 +594,10 @@ export default function Workspace() {
         setProblemDraft(questions[0].text);
       } else {
         setSelectedQuestionIdx(null);
-        const joined = r.lines.map((l) => l.latex.trim()).filter(Boolean).join("\n");
+        const joined =
+          r.imageType === "problem_with_work" && r.problemText?.trim()
+            ? r.problemText.trim()
+            : r.lines.map((l) => l.latex.trim()).filter(Boolean).join("\n");
         setProblemDraft(joined);
         if (!joined) {
           warn(
@@ -599,24 +611,55 @@ export default function Workspace() {
     });
   }
 
-  function runCheckSteps() {
-    const lines = scratchpad
-      .split(/\r\n?|\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-      .slice(0, 20);
-    if (!confirmedProblem.trim() || !lines.length || busy) return;
+  function requestStartHint() {
+    if (!confirmedProblem.trim() || busy) return;
+    run(
+      "hint-start",
+      { confirmedProblem: confirmedProblem.trim(), language: es ? "es" : "en" },
+      (r) => setStartScaffold(r),
+    );
+  }
+
+  function runCheckSteps(overrideLines?: string[], overrideProblem?: string) {
+    const activeProblem = (overrideProblem ?? confirmedProblem).trim();
+    const lines = (
+      overrideLines ??
+      scratchpad
+        .split(/\r\n?|\n/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+    ).slice(0, 20);
+    if (!activeProblem || !lines.length || busy) return;
     setWork(lines);
+    setFixedBanner(null);
     const photo = image.startsWith("data:image/jpeg;base64,") ? image : undefined;
     run(
       "check-steps",
       {
-        confirmedProblem: confirmedProblem.trim(),
+        confirmedProblem: activeProblem,
         studentWork: lines,
         language: es ? "es" : "en",
         ...(photo ? { image: photo } : {}),
       },
       (r) => {
+        const isIssue =
+          r.status === "mistake" ||
+          r.status === "needs-work" ||
+          r.correlation?.status === "unrelated";
+        if (isIssue) {
+          setHadPriorErrorTopic(r.topic);
+          setFixedBanner(null);
+        } else if (r.status === "correct" && hadPriorErrorTopic) {
+          const inferred = inferSkillFromTopic(hadPriorErrorTopic);
+          setFixedBanner({
+            topic: hadPriorErrorTopic,
+            misconceptionId: inferred.id,
+            summary: l(
+              `You caught and fixed your reasoning on ${hadPriorErrorTopic}. Practicing two quick adaptive problems helps lock it in.`,
+              `Detectaste y corregiste tu razonamiento en ${hadPriorErrorTopic}. Practicar dos problemas rápidos ayuda a fijar la habilidad.`,
+            ),
+          });
+        }
         setUniversalResult(r);
         setTutorHistory([]);
         setPendingFollowUp(undefined);
@@ -627,6 +670,17 @@ export default function Workspace() {
         });
       },
     );
+  }
+
+  function recheckLine(lineIndex: number, newText: string) {
+    const lines = scratchpad
+      .split(/\r\n?|\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (lineIndex < 0 || lineIndex >= lines.length) return;
+    lines[lineIndex] = newText;
+    setScratchpad(lines.join("\n"));
+    runCheckSteps(lines);
   }
 
   function scanImage(url: string) {
@@ -680,6 +734,11 @@ export default function Workspace() {
         setDetectedQuestions([]);
         setSelectedQuestionIdx(null);
         setScratchpad("");
+        setImageType("problem_only");
+        setUploadedWorkDraft("");
+        setStartScaffold(null);
+        setHadPriorErrorTopic(null);
+        setFixedBanner(null);
         setShowOriginalPhoto(false);
         setSolveWithBoard(false);
         setWork([]);
@@ -969,24 +1028,87 @@ export default function Workspace() {
                 disabled={busy}
                 onChange={(e) => setProblemDraft(e.target.value)}
               />
+              {imageType === "problem_with_work" && uploadedWorkDraft.trim() && (
+                <>
+                  <p className="scan-topic-pill">
+                    {l(
+                      "Detected problem + your handwritten work",
+                      "Problema detectado + tu procedimiento escrito",
+                    )}
+                  </p>
+                  <label className="problem-field-label mt-3">
+                    <span>{l("Your handwritten steps", "Tus pasos escritos")}</span>
+                    <textarea
+                      className="problem-editor mt-1"
+                      rows={Math.min(8, Math.max(3, uploadedWorkDraft.split("\n").length + 1))}
+                      maxLength={3000}
+                      value={uploadedWorkDraft}
+                      disabled={busy}
+                      onChange={(e) => setUploadedWorkDraft(e.target.value)}
+                    />
+                  </label>
+                </>
+              )}
               <div className="actions mt-4">
-                <button
-                  type="button"
-                  className="primary"
-                  disabled={busy || !problemDraft.trim()}
-                  onClick={() => {
-                    setConfirmedProblem(problemDraft.trim());
-                    setConfirmed(true);
-                    setUniversalResult(undefined);
-                    setTutorHistory([]);
-                    setPendingFollowUp(undefined);
-                    setGuidedStage("solve");
-                    requestAnimationFrame(() => scratchpadRef.current?.focus());
-                  }}
-                >
-                  {l("Looks right — Start Solving", "Se ve bien — Empezar a resolver")}{" "}
-                  <ArrowRight aria-hidden="true" />
-                </button>
+                {imageType === "problem_with_work" && uploadedWorkDraft.trim() ? (
+                  <>
+                    <button
+                      type="button"
+                      className="primary"
+                      disabled={busy || !problemDraft.trim()}
+                      onClick={() => {
+                        const prob = problemDraft.trim();
+                        const steps = uploadedWorkDraft
+                          .split(/\r\n?|\n/)
+                          .map((s) => s.trim())
+                          .filter(Boolean);
+                        setConfirmedProblem(prob);
+                        setScratchpad(steps.join("\n"));
+                        setConfirmed(true);
+                        setStartScaffold(null);
+                        setGuidedStage("solve");
+                        runCheckSteps(steps, prob);
+                      }}
+                    >
+                      {l("Check My Uploaded Work", "Revisar mi trabajo subido")}{" "}
+                      <ArrowRight aria-hidden="true" />
+                    </button>
+                    <button
+                      type="button"
+                      disabled={busy || !problemDraft.trim()}
+                      onClick={() => {
+                        setConfirmedProblem(problemDraft.trim());
+                        setScratchpad(uploadedWorkDraft.trim());
+                        setConfirmed(true);
+                        setStartScaffold(null);
+                        setUniversalResult(undefined);
+                        setGuidedStage("solve");
+                        requestAnimationFrame(() => scratchpadRef.current?.focus());
+                      }}
+                    >
+                      {l("Edit in Scratchpad", "Editar en el bloc")}
+                    </button>
+                  </>
+                ) : (
+                  <button
+                    type="button"
+                    className="primary"
+                    disabled={busy || !problemDraft.trim()}
+                    onClick={() => {
+                      setConfirmedProblem(problemDraft.trim());
+                      setConfirmed(true);
+                      setStartScaffold(null);
+                      setUniversalResult(undefined);
+                      setTutorHistory([]);
+                      setPendingFollowUp(undefined);
+                      setGuidedStage("solve");
+                      requestAnimationFrame(() => scratchpadRef.current?.focus());
+                    }}
+                  >
+                    {l("Looks right — Start Solving", "Se ve bien — Empezar a resolver")}{" "}
+                    <ArrowRight aria-hidden="true" />
+                  </button>
+                )}
               </div>
             </section>
           </div>
@@ -1085,6 +1207,27 @@ export default function Workspace() {
                     "Escribe tu trabajo línea por línea; pulsa Intro para un nuevo paso. Comprobaremos si coincide con el problema antes de revisar tus pasos.",
                   )}
                 </p>
+                {(!scratchpad.trim() || !scratchpad.includes("=")) && (
+                  <div className="stuck-row mb-3">
+                    <button
+                      type="button"
+                      className="universal-hint-toggle"
+                      disabled={busy}
+                      onClick={requestStartHint}
+                    >
+                      <Lightbulb aria-hidden="true" />
+                      {l("Stuck on how to start?", "¿No sabes cómo empezar?")}
+                    </button>
+                  </div>
+                )}
+                {startScaffold && (
+                  <div className="start-scaffold-card mb-3" role="status">
+                    <p><strong>{startScaffold.prompt}</strong></p>
+                    <p><b>{l("1. Givens:", "1. Datos:")}</b> {startScaffold.givensQuestion}</p>
+                    <p><b>{l("2. Goal:", "2. Objetivo:")}</b> {startScaffold.goalQuestion}</p>
+                    <p className="start-scaffold-tip">{startScaffold.firstMoveTip}</p>
+                  </div>
+                )}
                 <textarea
                   ref={scratchpadRef}
                   className="scratchpad-input"
@@ -1127,7 +1270,7 @@ export default function Workspace() {
                     type="button"
                     className="primary"
                     disabled={busy || !scratchpad.trim()}
-                    onClick={runCheckSteps}
+                    onClick={() => runCheckSteps()}
                   >
                     {l("Check My Work", "Revisar mi trabajo")} <ArrowRight aria-hidden="true" />
                   </button>
@@ -1149,6 +1292,8 @@ export default function Workspace() {
               history={tutorHistory}
               usedPhoto={image.startsWith("data:image/jpeg;base64,")}
               pendingMessage={pendingFollowUp}
+              onRecheckLine={recheckLine}
+              fixedBanner={fixedBanner}
               notice={<>{statusBanner}{notice}</>}
             />
           )}

@@ -73,6 +73,30 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
   return (
     <section className="card learning-panel">
       <h2>{title}</h2>
+      {session.registration && (mode === "signin" || mode === "signup") && (
+        <div
+          className="auth-mode-tabs"
+          role="group"
+          aria-label={l("Account mode", "Modo de cuenta")}
+        >
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === "signin"}
+            onClick={() => setMode("signin")}
+          >
+            {l("Sign in", "Iniciar sesión")}
+          </button>
+          <button
+            type="button"
+            disabled={busy}
+            aria-pressed={mode === "signup"}
+            onClick={() => setMode("signup")}
+          >
+            {l("Create account", "Crear cuenta")}
+          </button>
+        </div>
+      )}
       {session.localEmailInbox && mode !== "signin" && <p className="learning-mail-note">
         {l("This preview sends codes to a local test inbox.", "Esta versión de prueba envía los códigos a un buzón local.")}{" "}
         <a href={session.localEmailInbox} target="_blank" rel="noreferrer">{l("Open the local email inbox", "Abrir el buzón local")}</a>
@@ -132,7 +156,6 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
       <div className="actions mt-4">
         {mode !== "signin" && <button disabled={busy} onClick={() => setMode("signin")}>{l("Back to sign in", "Volver al inicio de sesión")}</button>}
         {mode === "signin" && <>
-          {session.registration && <button onClick={() => setMode("signup")} disabled={busy}>{l("Create account", "Crear cuenta")}</button>}
           <button onClick={() => setMode("recover")} disabled={busy}>{l("Forgot password", "Olvidé mi contraseña")}</button>
           <button onClick={() => setMode("verify")} disabled={busy}>{l("Enter verification code", "Ingresar código de verificación")}</button>
         </>}

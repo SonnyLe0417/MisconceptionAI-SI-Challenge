@@ -7,6 +7,7 @@ import {
   ChevronDown,
   Layers,
   LibraryBig,
+  LogIn,
   Menu,
   Users,
   X,
@@ -21,7 +22,7 @@ import { tourEvent } from "../lib/tourEvent";
 import { read, save } from "../lib/device";
 export { MathLine } from "./MathRenderer";
 import type { analytics } from "../lib/db";
-import { classroomSession, responses, universalAnalysis, universalFollowUp } from "../lib/responses";
+import { classroomSession, hintStartSchema, responses, universalAnalysis, universalFollowUp } from "../lib/responses";
 import type { Report } from "../lib/evaluation";
 import type { z } from "zod";
 type Responses = {
@@ -31,9 +32,14 @@ type Responses = {
     lines: { latex: string; confidence?: number }[];
     topic?: string;
     kind?: "steps" | "problem";
+    imageType?: "problem_only" | "problem_with_work";
+    problemText?: string;
+    studentSteps?: string[];
     questions: { number: number; text: string }[];
+    detectedProblems?: { number: string; text: string }[];
     demoFallback?: boolean;
   };
+  "hint-start": z.infer<typeof hintStartSchema>;
   "check-steps": z.infer<typeof universalAnalysis>;
   diagnose: {
     match?: Match;
@@ -290,6 +296,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
               )}
             </div>}
             {judge && <a className="profile-demo-exit" href={path === "/teacher" ? "/" : path}>{l("Exit demo", "Salir de la demo")}</a>}
+            {!judge && !account?.signedIn && (
+              <a className="header-login-btn" href="/classroom">
+                <LogIn size={16} aria-hidden="true" />
+                <span>{l("Log in", "Iniciar sesión")}</span>
+              </a>
+            )}
             <AccountMenu judge={judge} />
             </div>
           </div>
@@ -327,8 +339,9 @@ export function useApi() {
   const messages: Record<string, string[]> = {
     evaluate: ["Testing sample work…", "Checking classifications…"],
     scan: ["Reading your photo…", "Organizing equations & questions…"],
-    transcribe: ["Reading your photo…", "Extracting the problem statement…", "Checking for numbered questions…"],
-    "check-steps": ["Checking problem correlation…", "Reviewing your steps…", "Writing guided feedback…"],
+    transcribe: ["Reading image…", "Detecting problems…", "Checking for handwritten work…"],
+    "hint-start": ["Reading the problem…", "Preparing a starting prompt…"],
+    "check-steps": ["Checking alignment with problem…", "Verifying steps…", "Writing Socratic feedback…"],
     diagnose: [
       "Checking Step 1…",
       "Comparing steps…",
@@ -362,7 +375,7 @@ export function useApi() {
     onError?: (status: number, message: string) => boolean,
   ) {
     const writes =
-      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "check-steps" || path === "tutor-followup";
+      path === "diagnose" || path === "verify-step" || path === "tutor" || path === "check-steps" || path === "hint-start" || path === "tutor-followup";
     if (writes && activeSubmission.current !== null) return;
     const version = ++latest.current;
     if (writes) activeSubmission.current = version;
@@ -451,8 +464,9 @@ export function useApi() {
                   {
                     evaluate: "Evaluando casos…",
                     scan: "Leyendo la foto…",
-                    transcribe: "Leyendo y transcribiendo el problema…",
-                    "check-steps": "Comprobando si tus pasos coinciden con el problema…",
+                    transcribe: "Leyendo imagen… Detectando problemas…",
+                    "hint-start": "Preparando una pista inicial…",
+                    "check-steps": "Comprobando alineación y verificando pasos…",
                     diagnose: [
                       "Verificando los pasos…",
                       "Comparando los pasos…",
