@@ -274,6 +274,99 @@ export default function Impact({children}: {children: ReactNode}) {
           );
         })}
       </div>
+      <section className="card" id="viability" style={{ marginTop: 24, display: "grid", gap: 14 }}>
+        <h2>
+          {l(
+            "Viability, limitations & deployment roadmap",
+            "Viabilidad, limitaciones y hoja de ruta de despliegue",
+          )}
+        </h2>
+        <div className="split" style={{ gap: 16 }}>
+          <div>
+            <h3 style={{ margin: "0 0 6px", fontSize: "1rem" }}>
+              {l("Working today", "Funcional hoy")}
+            </h3>
+            <p style={{ margin: 0 }}>
+              {l(
+                "Exact symbolic checking across 17 core skills, verbatim photo transcription, step-by-step worked solutions with Socratic mistake coaching, interactive SVG visual models, BKT adaptive practice, and AES-256-GCM encrypted user API keys.",
+                "Verificación simbólica exacta en 17 habilidades clave, transcripción literal de fotos, soluciones paso a paso con orientación socrática, modelos visuales SVG interactivos, práctica adaptativa BKT y claves API cifradas con AES-256-GCM.",
+              )}
+            </p>
+          </div>
+          <div>
+            <h3 style={{ margin: "0 0 6px", fontSize: "1rem" }}>
+              {l("Current limitations", "Limitaciones actuales")}
+            </h3>
+            <p style={{ margin: 0 }}>
+              {l(
+                "Automated benchmarks use fixed synthetic cases and do not yet prove classroom learning gains; messy handwriting may still need manual edits; the local classifier does not train on student submissions.",
+                "Las evaluaciones automáticas usan casos sintéticos fijos y aún no demuestran mejoras de aprendizaje en el aula; la letra manuscrita compleja puede requerir edición manual; el clasificador local no se entrena con entregas de estudiantes.",
+              )}
+            </p>
+          </div>
+        </div>
+        <div>
+          <h3 style={{ margin: "0 0 6px", fontSize: "1rem" }}>
+            {l("Path to school deployment", "Camino al despliegue escolar")}
+          </h3>
+          <p style={{ margin: 0 }}>
+            {l(
+              "District FERPA/COPPA review, parental/guardian consent workflow, verified data-retention and deletion schedule, accessibility audit, and a teacher-reviewed opt-in classroom pilot.",
+              "Revisión distrital FERPA/COPPA, flujo de consentimiento de madres/padres o tutores, calendario verificado de retención y eliminación de datos, auditoría de accesibilidad y piloto voluntario revisado por docentes.",
+            )}
+          </p>
+        </div>
+      </section>
+      <section className="card" id="references" style={{ marginTop: 24, display: "grid", gap: 12 }}>
+        <h2>
+          {l(
+            "Research references & acknowledgements",
+            "Referencias de investigación y reconocimientos",
+          )}
+        </h2>
+        <div>
+          <h3 style={{ margin: "0 0 6px", fontSize: "1rem" }}>
+            {l("Research references", "Referencias")}
+          </h3>
+          <ol style={{ margin: 0, paddingLeft: 20, display: "grid", gap: 4, lineHeight: 1.5 }}>
+            <li>
+              {l(
+                "National Center for Education Statistics (2024). NAEP Mathematics Report Card, Grade 8.",
+                "National Center for Education Statistics (2024). NAEP Mathematics Report Card, Grade 8.",
+              )}
+            </li>
+            <li>
+              {l(
+                "What Works Clearinghouse, IES. Teaching Strategies for Improving Algebra Knowledge in Middle and High School Students.",
+                "What Works Clearinghouse, IES. Teaching Strategies for Improving Algebra Knowledge in Middle and High School Students.",
+              )}
+            </li>
+            <li>
+              {l(
+                "Institute of Education Sciences. Teaching Fractions Toolkit.",
+                "Institute of Education Sciences. Teaching Fractions Toolkit.",
+              )}
+            </li>
+            <li>
+              {l(
+                "Corbett, A. T., & Anderson, J. R. (1994). Knowledge Tracing: Modeling the Acquisition of Procedural Knowledge. User Modeling and User-Adapted Interaction.",
+                "Corbett, A. T., & Anderson, J. R. (1994). Knowledge Tracing: Modeling the Acquisition of Procedural Knowledge. User Modeling and User-Adapted Interaction.",
+              )}
+            </li>
+          </ol>
+        </div>
+        <div>
+          <h3 style={{ margin: "0 0 6px", fontSize: "1rem" }}>
+            {l("Technologies & AI transparency", "Tecnologías y transparencia de IA")}
+          </h3>
+          <p style={{ margin: 0, lineHeight: 1.5 }}>
+            {l(
+              "Built with Next.js, React, TypeScript, Tailwind CSS, KaTeX, Recharts, Prisma, and Supabase, with optional Google Gemini or OpenAI APIs for vision OCR and multi-topic tutoring. Student submissions are never used to train models.",
+              "Construido con Next.js, React, TypeScript, Tailwind CSS, KaTeX, Recharts, Prisma y Supabase, con APIs opcionales de Google Gemini u OpenAI para OCR visual y tutoría multitema. Las entregas de estudiantes nunca se usan para entrenar modelos.",
+            )}
+          </p>
+        </div>
+      </section>
       <footer className="credits">
         <b>{l("Methods & credits", "Métodos y créditos")}</b>
         <p>

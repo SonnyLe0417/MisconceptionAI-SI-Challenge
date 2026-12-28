@@ -8,6 +8,8 @@ import { close, problem } from "../../lib/math";
 import { skills } from "../../lib/taxonomy";
 import { useLanguage } from "../locale";
 import { MathLine } from "../MathRenderer";
+import { VisualConceptBridge } from "../components/math/VisualConceptBridge";
+import { emitLiveTelemetry } from "../../lib/live-telemetry";
 
 export default function AdaptivePractice({
   misconceptionId,
@@ -67,6 +69,12 @@ export default function AdaptivePractice({
   function nextProblem() {
     if (stepIndex >= 1) {
       setDone(true);
+      emitLiveTelemetry({
+        classCode: "DEMO",
+        skill,
+        misconceptionId: id,
+        resolved: true,
+      });
       return;
     }
     setStepIndex(stepIndex + 1);
@@ -159,6 +167,10 @@ export default function AdaptivePractice({
             </p>
             <div className="adaptive-problem-box">
               <MathLine s={latex} />
+            </div>
+
+            <div className="mt-4">
+              <VisualConceptBridge skill={skill} misconceptionId={id} />
             </div>
 
             {feedback !== "correct" ? (

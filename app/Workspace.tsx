@@ -31,6 +31,7 @@ import { dataUrlToBlob, prepare, prepareLibraryCover } from "../lib/image";
 import { MathLine, useApi } from "./shared";
 import { Whiteboard, type WhiteboardProblem } from "./Whiteboard";
 import { VisualHint } from "./VisualHint";
+import { VisualConceptBridge } from "./components/math/VisualConceptBridge";
 import { TopicPicker, FirstGuess } from "./TopicPicker";
 import { sampleLines } from "../lib/topics";
 import { classroomRequest } from "./classroom/client";
@@ -493,6 +494,14 @@ export default function Workspace() {
       { work: [...work], ...(prepared && { classCode: "DEMO" }) },
       (r) => {
         if (judge) tourEvent(r.index < 0 || r.uncertain ? -1 : r.skill);
+        else if (r.index >= 0) {
+          emitLiveTelemetry({
+            classCode: "DEMO",
+            skill: r.skill,
+            misconceptionId: r.taxonomyId,
+            resolved: false,
+          });
+        }
         show(r);
       },
       (status) => {
@@ -1692,6 +1701,14 @@ export default function Workspace() {
               )}
             </small>
           ))}
+          {!judge && (
+            <small className="mt-3" style={{ color: "var(--muted)", display: "block" }}>
+              {l(
+                "Safety & privacy: place paper on a stable surface and cover names or faces before scanning. Photo metadata is stripped automatically.",
+                "Seguridad y privacidad: coloca la hoja en una superficie estable y cubre nombres o rostros antes de escanear. Los metadatos de la foto se eliminan automáticamente.",
+              )}
+            </small>
+          )}
         </>
       ) : (
         <>
@@ -2186,6 +2203,9 @@ export default function Workspace() {
                   )}
                  </div>
                  {inferredSkill !== undefined && <VisualHint skill={inferredSkill} expanded />}
+                 {inferredSkill !== undefined && (
+                   <VisualConceptBridge skill={inferredSkill} misconceptionId={result.taxonomyId} />
+                 )}
                 </div>
               )}
               {!fixed && (
@@ -2201,7 +2221,17 @@ export default function Workspace() {
                           success(r.valid);
                           if (judge && r.valid && !result.uncertain)
                             tourEvent(result.skill, true);
-                          if (r.valid) startPractice();
+                          if (r.valid) {
+                            if (!judge) {
+                              emitLiveTelemetry({
+                                classCode: "DEMO",
+                                skill: result.skill,
+                                misconceptionId: result.taxonomyId,
+                                resolved: true,
+                              });
+                            }
+                            startPractice();
+                          }
                         },
                       );
                     }}
