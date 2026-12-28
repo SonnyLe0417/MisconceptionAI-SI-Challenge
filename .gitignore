@@ -5,6 +5,7 @@ node_modules
 *.db*
 .vercel
 *.tsbuildinfo
+.DS_Store
 MisconceptionAI-team-draft*.html
 competition/*.pdf
 output/audit/evaluation-phase1.log

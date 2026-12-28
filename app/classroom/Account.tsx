@@ -95,8 +95,9 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
 }
 
 export function Onboard({ busy, run, refresh }: { busy: boolean; run: Run; refresh: () => Promise<void> }) {
+  const { l } = useLanguage();
   return <section className="card learning-panel">
-    <h2>Choose your account role</h2>
+    <h2>{l("Choose your account role", "Elige tu rol")}</h2>
     <form onSubmit={(event) => {
       event.preventDefault();
       const fields = new FormData(event.currentTarget);
@@ -106,9 +107,9 @@ export function Onboard({ busy, run, refresh }: { busy: boolean; run: Run; refre
       });
     }}>
       <fieldset disabled={busy} className="learning-fields">
-        <label>Display name<input name="name" required maxLength={80} autoComplete="nickname" /></label>
-        <label>Account role<select name="role" required defaultValue=""><option value="" disabled>Choose a role</option><option value="teacher">Teacher</option><option value="student">Student</option></select></label>
-        <button className="primary">Continue</button>
+        <label>{l("Display name", "Nombre visible")}<input name="name" required maxLength={80} autoComplete="nickname" /></label>
+        <label>{l("Account role", "Rol de la cuenta")}<select name="role" required defaultValue=""><option value="" disabled>{l("Choose a role", "Elige un rol")}</option><option value="teacher">{l("Teacher", "Docente")}</option><option value="student">{l("Student", "Estudiante")}</option></select></label>
+        <button className="primary">{l("Continue", "Continuar")}</button>
       </fieldset>
     </form>
   </section>;

@@ -6,7 +6,10 @@ import "./profile.css";
 import { AccountProvider } from "./AccountState";
 import { Shell } from "./shared";
 export const metadata = {
-  title: "MisconceptionAI | Find the first math misstep",
+  title: {
+    default: "MisconceptionAI | Find the first math misstep",
+    template: "%s | MisconceptionAI",
+  },
   description:
     "Check a student’s reasoning one step at a time and turn shared misconceptions into classroom warm-ups. Try the bilingual guided demo.",
 };

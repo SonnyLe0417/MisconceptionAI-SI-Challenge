@@ -208,18 +208,18 @@ export default function Classroom() {
   const classmates = room?.members?.filter(member => member.role === "student" && member.id !== profile?.id) ?? [];
   return <div className="learning">
     <div className="learning-heading">
-      <h1>Classroom</h1>
+      <h1>{l("Classroom", "Clase")}</h1>
       <div className="actions">
-        <a href="/workspace">Worksheet checker</a>
+        <a href="/workspace">{l("Worksheet checker", "Verificador de hojas de trabajo")}</a>
       </div>
     </div>
-    {busy && <p role="status">Please wait…</p>}
+    {busy && <p role="status">{l("Please wait…", "Espera un momento…")}</p>}
     {error && <p role="alert" className="learning-error">{error}</p>}
     {message && <p role="status">{message}</p>}
-    {!session && !busy && <button onClick={() => void run(refresh)}>Retry loading Classroom</button>}
+    {!session && !busy && <button onClick={() => void run(refresh)}>{l("Retry loading Classroom", "Reintentar cargar Clase")}</button>}
     {session && !session.configured && <section className="card learning-panel">
-      <p>Classroom accounts are unavailable in this environment.</p>
-      <a href="/teacher?judge=1">Open the synthetic class report</a>
+      <p>{l("Classroom accounts are unavailable in this environment.", "Las cuentas de clase no están disponibles en este entorno.")}</p>
+      <a className="primary" href="/teacher?judge=1">{l("Open the synthetic class report", "Abrir el informe de clase simulado")} <ArrowRight aria-hidden="true" /></a>
     </section>}
     {session?.configured && !session.signedIn && <AccountForm session={session} busy={busy} run={run} refresh={refresh} notice={setMessage} />}
     {session?.signedIn && !profile && <Onboard busy={busy} run={run} refresh={refresh} />}

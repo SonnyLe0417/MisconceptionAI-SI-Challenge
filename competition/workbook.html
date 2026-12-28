@@ -74,7 +74,12 @@ pre,.print,.unused { display:none }
 <article>
   <h2>Team members and team leader</h2>
   <p class="screen">List each student’s name, school or homeschool and grade. Include the team leader’s name and school or community group.</p>
-  <textarea aria-label="Team members and team leader" class="story" autocomplete="off"></textarea><pre></pre>
+  <textarea aria-label="Team members and team leader" class="story" autocomplete="off">Project title: MisconceptionAI: Interactive feedback for mathematical reasoning
+
+Team members: [Add each student’s name, school or homeschool, and grade level.]
+Team leader: [Add name and school or community group.]
+
+Team video: [Upload and test a team-created video link that judges can open without a password.]</textarea><pre></pre>
   <div class="screen">
     <label for="videoLink"><strong>Team video link</strong></label>
     <input type="url" required id="videoLink" aria-describedby="videoStatus" autocomplete="off" spellcheck="false">
@@ -86,43 +91,80 @@ pre,.print,.unused { display:none }
 <article>
   <h2>Summary</h2>
   <p class="screen">In one page, connect the people affected, the problem, what SI contributes, the specific methods and what your team learned about responsible use.</p>
-  <textarea aria-label="Summary" id="summary" class="story"></textarea><pre></pre>
+  <textarea aria-label="Summary" id="summary" class="story">MisconceptionAI is a prototype for helping students revisit mathematical reasoning after a mistake. Students enter or transcribe their work, inspect the first step that changes the mathematics, respond to a question, explore an interactive visual model, and test their own correction. If a supported misconception is identified, the app offers a related practice problem. Teachers can inspect anonymous class patterns and prepare a short discussion.
+
+The prototype combines an exact arithmetic and algebra checker, a small nearest-centroid classifier trained on synthetic examples, reviewed feedback, and a Bayesian knowledge tracing estimate. It can decline to classify an unclear step. Handwriting OCR is optional and is not needed for the prepared demonstration. This system does not establish learning gains.
+
+[Team: add the real local need, who is affected, why your team chose it, your own test or research findings, each member’s learning, and how your team checked the system. Keep this summary to one printed page.]</textarea><pre></pre>
   <small class="screen" id="summaryCount"></small>
 </article>
 <article>
   <h2>Objective</h2>
   <p class="screen">Describe a real school or community need. What have you seen when students receive feedback? Why do interactive tools matter to you? Give a specific observation without identifying anyone. Separate local observations from national statistics and cite your evidence.</p>
-  <textarea aria-label="Objective" class="story"></textarea><pre></pre>
+  <textarea aria-label="Objective" class="story">Students can reach a wrong answer through different reasoning. A final answer alone can hide where an idea stopped working. MisconceptionAI explores whether a student-facing, step-by-step prompt can help learners notice and explain that point while giving teachers a clearer starting place for discussion.
+
+National context: 41% of U.S. public-school eighth graders scored below NAEP Basic in 2024 mathematics [1]. This national statistic motivates the question but does not measure need or impact in our school.
+
+[Team: explain the real observation or conversation that motivated you, where and when it occurred, how often the issue appears, who is affected, what existing support is available, and why interactive learning matters to your team. Do not present the national statistic as local evidence or invent a classroom pilot.]</textarea><pre></pre>
 </article>
 <article>
   <h2>Solution</h2>
   <p class="screen">Compare existing approaches on the same task. What can two identical wrong answers hide? Follow one example through transcription, prediction, verification, a visual hint, student revision, a new task and the class warm-up. Explain which decisions use rules, trained patterns or Bayesian estimates. Identify what is original about your design and the limits of prepared transcriptions.</p>
-  <textarea aria-label="Solution" class="story"></textarea><pre></pre>
+  <textarea aria-label="Solution" class="story">A student enters a sequence of mathematical steps. The local symbolic checker compares adjacent lines, accepts supported equivalent transformations, and stops at the first unsupported or incorrect transition. Earlier accepted work remains visible, and later work is set aside so a cascade of errors does not overwhelm the student. A teacher-facing sample lab also compares two paths that reach a similar result through different steps.
+
+For a supported error, reviewed questions and up to three hints invite the student to inspect the reasoning. Interactive models cover distribution, fractions, signed numbers, operation order, equations, like terms, powers, percentages, area, and related topics. The student supplies a correction. The checker tests equivalence and does not give the missing final answer. A related problem is generated with new values. A Bayesian estimate changes on the first scoreable attempt; retries provide practice without counting the same problem again. The estimate is not a validated mastery score.
+
+The classifier is a nearest-centroid model using character-pattern and number-reuse features. Its 136 training pairs are generated synthetic examples for six labels. Mathematical pattern rules supply stronger evidence when a specific operation can be matched. The model’s similarity alone does not assign a misconception. When evidence is weak, the app returns a general prompt.
+
+Prepared samples use typed transcriptions. Optional handwriting transcription is a separate connected feature. In this code that route uses OpenAI GPT-6 Luna when configured. The core guided demo works without an external model.
+
+[Team: compare the approach with other tutoring or practice tools you actually investigated. Explain which interactive step you found useful, what is original in your proposal, what alternatives you rejected and why. Name the actual model provider, model and version enabled in your submitted deployment. Do not claim that model training uses student work.]</textarea><pre></pre>
 </article>
 <article>
   <h2>Safety</h2>
-  <p class="screen">Explain the physical setup, how you avoid embarrassment and what happens when the checker is unsure. Trace who sees a photo, a saved cover, a draft, and submitted work. Include consent, shared-device use, external providers and a check your team performed.</p>
-  <textarea aria-label="Safety" class="story"></textarea><pre></pre>
+  <p class="screen">Explain the physical setup, how you avoid embarrassment and what happens when the checker is unsure. State exactly what your deployed Supabase project stores and who can access it. In this code, hosted accounts store profiles, classroom memberships, assignments, submitted work, progress and private worksheet image covers. Independent drafts stay private. Classroom diagnosis telemetry has a pseudonymous roster ID, a misconception label, correction status, timestamps and a keyed work fingerprint. The hosted database uses a private schema, row-level security and server-only access. Describe actual deletion and retention settings for your project. Do not claim a policy is active until your team verifies the live configuration. Trace photo transfers to the configured AI provider. Explain consent, shared-device use, access review and what students see when the checker is unsure.</p>
+  <textarea aria-label="Safety" class="story">Physical safety: use the camera with the paper on a stable surface, keep cords clear, and let students type instead of scan. Emotional safety: show a possible misconception as a prompt for review, never as a grade or label of a student. A general question is used when the system cannot support a specific explanation. Students can correct a transcription and decide whether to submit work to a classroom.
+
+The public guided demo uses prepared samples and synthetic class data. Its judge flow makes no database writes. Guest work is processed in the browser and demo API without being saved as a worksheet record. In the connected classroom implementation, Supabase stores verified account profiles, classroom membership, assignments, submitted worksheet versions, progress, and private worksheet cover images. Class diagnosis records contain a pseudonymous roster identifier, misconception category, correction status, timestamps, and a keyed fingerprint of the checked work. Independent drafts are private to the student. The hosted learning schema enables row-level security, revokes direct access from anonymous and signed-in browser roles, and grants database access to the server role. Teachers can view work submitted to classrooms they own.
+
+[Team: verify which Supabase project, migrations, features and access rules are actually active in your deployment. Confirm account and image deletion, backup retention, email settings, class-code controls, and provider retention before claiming these are production protections. State the actual school permission, consent and data-retention plan. Never upload identifiable student work for a demo. The optional scan sends the selected image to OpenAI for transcription.]</textarea><pre></pre>
 </article>
 <article>
   <h2>Learning achievements</h2>
-  <p class="screen">Describe each member’s responsibilities, learning, research and obstacles, plus the team leader’s guidance. Report actual tests with denominators. Distinguish the small development set from the wider fixed tests. What changed after a failure? Describe one limitation that remains. Only include observations you can substantiate.</p>
-  <textarea aria-label="Learning achievements" class="story"></textarea><pre></pre>
+  <p class="screen">Describe each member’s responsibilities, learning, research and obstacles, plus the team leader’s guidance. Explain precisely what “more training” would mean. The current nearest-centroid classifier has 136 synthetic step pairs across six labels. A real training plan could collect teacher-reviewed, consented and de-identified step pairs, keep people grouped between training and evaluation sets, document disagreements, measure label-specific errors and deferrals, and test new students’ work before any release. The app does not currently train on student submissions. Do not imply otherwise. Name the model actually used for any connected feature. Report actual tests with denominators and separate development data from fixed evaluation examples. What changed after a failure? Describe limitations that remain.</p>
+  <textarea aria-label="Learning achievements" class="story">The current implementation has several levels of synthetic testing. A 30-case development suite checks first-error locations and feedback. A separate frozen set checks 300 worksheet outcomes: 150 valid examples, 60 intended first errors, and 90 invalid or unsupported examples. A 170-pair transition set tests misconception labels. On the current build, 135 of 170 labels match. The remaining outcomes are 20 outside the checker, 10 where an earlier equality is already invalid, and 5 where the cause is uncertain. These tests are synthetic, fixed examples. They do not establish performance on handwritten student work or learning gains.
+
+[Team: add each member’s own responsibilities and what they learned. Identify the team leader’s actual support. Describe your own planning, research, disagreements, bugs, failed tests, and changes made in response. Record an observation from trying the blind review. Explain how you checked any SI-generated material. Do not claim that every score is a live student result.]</textarea><pre></pre>
 </article>
 <article>
   <h2>Next steps</h2>
   <p class="screen">Plan three more weeks. What would you improve for regional judging? What deployment checks and school permissions would be needed? Describe how you would measure independent corrections, learning on a new problem a week later and teacher time.</p>
-  <textarea aria-label="Next steps" class="story"></textarea><pre></pre>
+  <textarea aria-label="Next steps" class="story">In three more weeks, the team would first review the app and privacy design with a teacher and school decision-makers. If approved, a small opt-in study could compare ordinary worked-example review with a guided-question activity on matched problems. Teachers could independently mark the first incorrect step; the team could measure independent corrections, accuracy on a new problem one week later, time spent reviewing work, student comfort, and results across languages and input methods. Collect only the data needed, set an approved deletion schedule, and exclude personal information.
+
+Before wider use, the team would improve tests for varied handwriting, notation, accessibility, and less common misconceptions. “More training” would mean gathering teacher-reviewed, consented, de-identified examples, recording the reason for each label, separating people between training and evaluation, checking disagreements and per-label errors, and testing on new examples before release. The current model has not been trained on student submissions.
+
+[Team: put these plans in your own words, prioritize what your team could actually complete, describe regional changes, and specify hosting, monitoring, accessibility, school approval, and provider review needed for a deployable tool.]</textarea><pre></pre>
 </article>
 <article>
   <h2>References and acknowledgements</h2>
-  <p class="screen">Check this starting list against your work. Cite every source, platform and person involved in the prototype, submission and video. Explain how you verified SI-assisted work.</p>
-  <textarea aria-label="Credits">OpenAI Codex assisted with implementation, editing, testing, debugging, the team workbook and a rehearsal walkthrough. The prototype uses a small classifier trained on synthetic pairs, exact math checks and Bayesian knowledge tracing.
-Implementation and testing tools include Next.js, React, TypeScript, Tailwind CSS, KaTeX, Lucide, Recharts, Prisma, SQLite, Supabase, Vercel, GitHub and Playwright. The rehearsal recording uses Playwright and FFmpeg. Fonts include DM Sans, Caveat and KaTeX.
-National context — NCES, 2024 NAEP Mathematics, grade 8. https://nces.ed.gov/nationsreportcard/subject/publications/stt2024/pdf/2024219NP8.pdf
-Error analysis — What Works Clearinghouse, Teaching Strategies for Improving Algebra Knowledge. https://ies.ed.gov/ncee/wwc/Docs/PracticeGuide/wwc_algebra_summary_072115.pdf
-Visual models — Institute of Education Sciences, Teaching Fractions Toolkit. https://ies.ed.gov/learn/blog/transforming-fraction-instruction-grade-6-math-teaching-fractions-toolkit
-Knowledge tracing — Corbett and Anderson, Knowledge tracing: Modeling the acquisition of procedural knowledge. https://doi.org/10.1007/BF01099821</textarea><pre></pre>
+  <p class="screen">Keep these as two clearly labeled lists. Verify every item and add all people, tools, platforms and sources used for the app, written proposal and video. State what you did to check SI-assisted suggestions.</p>
+  <h3>Acknowledgements and tools used</h3>
+  <textarea aria-label="Acknowledgements">Acknowledgements
+- OpenAI Codex assisted with implementation, editing, testing, debugging, this workbook and a rehearsal walkthrough. Team members must describe their own work and learning.
+
+Software and services used
+- Next.js, React, TypeScript, Tailwind CSS, KaTeX, Lucide, Recharts, Prisma, SQLite, Supabase, Vercel, GitHub and Playwright.
+- Playwright and FFmpeg were used to make the rehearsal walkthrough.
+- Fonts: DM Sans, Caveat and KaTeX.
+- AI models or APIs used in the actual submitted build: [name provider, model, version, task and whether enabled in the submitted deployment].
+- Other people, feedback, permissions, or help: [verify and complete].</textarea><pre></pre>
+  <h3>References</h3>
+  <textarea aria-label="References">References
+- National Center for Education Statistics. 2024 NAEP Mathematics, grade 8. https://nces.ed.gov/nationsreportcard/subject/publications/stt2024/pdf/2024219NP8.pdf
+- What Works Clearinghouse. Teaching Strategies for Improving Algebra Knowledge. https://ies.ed.gov/ncee/wwc/Docs/PracticeGuide/wwc_algebra_summary_072115.pdf
+- Institute of Education Sciences. Teaching Fractions Toolkit. https://ies.ed.gov/learn/blog/transforming-fraction-instruction-grade-6-math-teaching-fractions-toolkit
+- Corbett and Anderson. Knowledge Tracing: Modeling the Acquisition of Procedural Knowledge. https://doi.org/10.1007/BF01099821
+- Presidential SI Challenge. Standard Track requirements and scoring guide. [Verify current links and citation details.]</textarea><pre></pre>
 </article>
 <aside>
   <h2>Before you submit</h2>

@@ -1,97 +1,122 @@
 # MisconceptionAI
 
-Use Node 22 and npm. From this directory on a fresh checkout, run
+**Interactive math feedback that helps students find and revise their first incorrect step.**
+
+MisconceptionAI is an educational prototype for practicing mathematical reasoning. A learner can enter or scan work, inspect a possible first error, explore an interactive model, and test a correction. Teachers can review class patterns and create discussion prompts.
+
+The app provides a guided demo with synthetic examples and classroom data. It does not establish learning gains, and its suggested misconception is not a grade.
+
+## Try it locally
+
+Requirements: Node.js 22 and npm.
 
 ```sh
+git clone https://github.com/SonnyLe0417/MisconceptionAI-SI-Challenge.git
+cd MisconceptionAI
 npm ci
 cp .env.example .env
 npm run setup
 npm run dev
 ```
 
-Open http://localhost:3000 for the homepage. Choose **Try the worksheet checker** to open `/workspace` as a guest, or **Judge Demo Mode** for the guided sample. Setup creates the SQLite file, applies the Prisma schema, and generates the client. The demo dashboard builds its sample data in memory and receives no worksheet events.
+Open <http://localhost:3000>. Choose **Try the worksheet checker** to enter your own practice work, or **Judge Demo Mode** to follow the prepared walkthrough. Demo mode requires no API key or account.
 
-## Verification
+`npm run setup` creates and seeds the local SQLite database. The public demo uses prepared transcriptions and synthetic classroom data. Entered guest work and demo uploads are not saved as worksheet records.
+
+## Learning flow
+
+- Compare consecutive math steps and flag the first change the exact checker cannot verify.
+- See accepted earlier work and set later steps aside while reviewing the first error.
+- Use a guided question, optional hints, and interactive visual models.
+- Enter a correction for the checker to verify.
+- When a misconception has clear mathematical evidence, try related problems with new values.
+- Review classroom summaries and short discussion prompts using demo data.
+
+Topics include distribution, fractions, negative signs, operation order, equations, decimals, percentages, powers, ratios, geometry, and data.
+
+## How the checker works
+
+The local symbolic checker evaluates exact rational arithmetic and supported single-variable affine expressions and equations. It supports selected exact roots, powers, and named formats such as percentages, means, and rectangle measurements. It declines unsupported math instead of claiming a verified result. Handwriting samples in the demo have prepared transcriptions. An optional connected scan can suggest a transcription, which the student can edit before checking.
+
+The misconception classifier has 136 synthetic training pairs across six labels. It uses a nearest-centroid model over character-pattern and number-reuse features. Separate mathematical pattern rules can identify a specific operation. Similarity alone does not assign a diagnosis. When evidence is unclear, the app asks a general question.
+
+The adaptive practice estimate uses a Bayesian knowledge tracing update. Its initial probability and assumed slip, guess, and learning rates are illustrative. They have not been calibrated with students, so the displayed percentage should not be treated as a validated mastery measure.
+
+## Configuration
+
+Copy `.env.example` to `.env`. Leave `AI_PROVIDER=demo` for local demo mode. Keep API keys on the server and out of source control.
+
+For the connected classroom assistant, OpenAI is tried first. If its request fails (including a rejected key, rate limit, timeout, or invalid response), the app retries with Gemini Helium when `GEMINI_API_KEY` is configured:
+
+```dotenv
+AI_PROVIDER=openai
+AI_API_KEY=your-openai-key
+AI_BASE_URL=https://api.openai.com/v1
+VISION_MODEL=gpt-4o-mini
+CLASSIFIER_MODEL=gpt-4o-mini
+GEMINI_API_KEY=your-gemini-key
+GEMINI_MODEL=gemini-helium
+```
+
+To use Gemini as the primary provider instead, set `AI_PROVIDER=gemini`. It uses Google’s OpenAI-compatible endpoint and the `GEMINI_MODEL` value:
+
+```dotenv
+AI_PROVIDER=gemini
+GEMINI_API_KEY=your-gemini-key
+GEMINI_MODEL=gemini-helium
+```
+
+The connected assistant can review work after the local checker identifies a change. Its response can make the classification uncertain. The exact math checker remains responsible for checking equivalence. Gemini’s model availability can vary by account and endpoint; if Helium is unavailable, set `GEMINI_MODEL` to a model enabled for your account.
+
+Worksheet photo transcription uses the separate `OPENAI_API_KEY` setting and OpenAI GPT-6 Luna in the scan route. Selecting Gemini for the connected classroom assistant does not switch this scan route to Gemini. Connected image and math requests are sent to the configured provider. Review provider retention and school approval before using real student work.
+
+Private classrooms require a configured account service and durable storage. The repository includes Supabase migrations and setup guidance in [`supabase/README.md`](supabase/README.md). Review and apply migrations to an isolated project first. Do not enable public registration or use real student data until the deployment, access rules, consent, retention, and deletion processes have been reviewed by the responsible school adults. The SQLite setup is for local development.
+
+## Testing
 
 ```sh
 npm test
+npx tsc --noEmit
 npm run build
-npm start
 ```
 
-In another terminal, run
+For browser checks, install Playwright Chromium and run the app:
 
 ```sh
 npx playwright install chromium
+npm run dev
+```
+
+In a second terminal:
+
+```sh
 node tests/smoke.mjs http://localhost:3000
+node tests/judge.mjs http://localhost:3000
+node tests/topics.mjs http://localhost:3000
+node tests/challenge.mjs http://localhost:3000
 ```
 
-The smoke test uses demo data. The production build uses webpack.
+Other browser scripts in `tests/` cover transcription, workspace, comparison, review, and teacher flows. `tests/local-checks.mjs` exercises private classroom behavior and requires an isolated test database. Avoid pointing tests or migrations at a production database.
 
-## Configuration and limits
+## Evidence and limitations
 
-Demo samples have prepared transcriptions. Demo uploads stay in the browser for manual transcription. Review uploaded or captured work beside the original image and choose **Confirm transcription and check** when each line matches. Changing the image or transcription clears the old result. The step checker compares exact rational arithmetic and single-variable affine expressions or equations. It accepts constant denominators, exact rational square roots, and supported integer powers. Variable denominators, nonlinear steps, and irrational values are outside the exact checker. The preview uses the same parser as the checker.
+The Impact page includes two distinct synthetic test sets. A 300-case worksheet suite checks valid work, first-error locations, and invalid or unsupported examples. A 170-pair transition suite checks whether the expected misconception label matches. On the current implementation, 135 of those 170 labels match. These are fixed software regression examples, not classroom observations or estimates of performance on new student work.
 
-For signed-in worksheet scans, set `OPENAI_API_KEY` in the server environment (`.env.local` for local development) and apply the worksheet scan migration to the Supabase database used for accounts. Verified users with an active profile preview one photo and explicitly choose **Scan worksheet** to send it to OpenAI GPT-6 Luna. Each transcribed problem expands for editing. The local math engine checks the confirmed transcription. Systems of equations and unsupported math can be transcribed and saved. The checker covers supported arithmetic and one-variable linear work. An account gets 10 scan attempts per UTC day. Requests that reach OpenAI use an attempt even if transcription fails. Manual checking is available without a scan.
+The prepared comparison lab shows why two identical final answers can conceal different intermediate steps. The blind review lets a person inspect selected examples before revealing the demo decision. Neither feature proves what a real student was thinking.
 
-Students can choose **Save to Library** to keep a problem with their private independent work. Saving from a photo also stores a small JPEG cover made from the current photo preview. The owner can choose a cover for an older or typed worksheet. Apply the Library and cover migrations to enable the card grid and private worksheet pages in `/library`.
+There is no classroom learning study in this repository. A school-approved pilot would be needed to evaluate independent corrections, later transfer, teacher time, accessibility, and student comfort. OCR accuracy, model bias, and performance across new handwritten work also need separate evaluation.
 
-Run `node tests/worksheet-photo.mjs http://127.0.0.1:3331` for the browser workflow with simulated provider responses. Run `node tests/tools/worksheet-live.mjs http://127.0.0.1:3331` for local Supabase and quota checks. Add `--live` to send one synthetic worksheet to GPT-6 Luna using the configured key.
+## Project structure
 
-Connected mode requires classroom membership, durable storage, and a server-side provider key. Set AI_PROVIDER=openai with AI_API_KEY and AI_BASE_URL, or set AI_PROVIDER=gemini with GEMINI_API_KEY. Gemini uses Google’s OpenAI-compatible endpoint at https://generativelanguage.googleapis.com/v1beta/openai. Choose VISION_MODEL and CLASSIFIER_MODEL supported by that provider. The separate worksheet-photo transcription route currently uses OPENAI_API_KEY only. The local verifier controls correctness. The local verifier controls correctness. Connected classification can corroborate a locally identified pattern or mark it uncertain. Only reviewed guidance renders. The provider receives connected uploads and relevant math text. The browser re-encodes images and the app stores aggregate event metadata and a keyed work fingerprint. Crop personal details and review the provider's retention settings before use.
+- `app/` — Next.js pages, UI, API routes, and classroom tools
+- `lib/` — math checking, misconception patterns, practice, and data access
+- `prisma/` — local SQLite schema and seed script
+- `supabase/` — hosted classroom setup and migrations
+- `tests/` — unit, browser, and isolated integration checks
+- `competition/workbook.html` — a local team-planning workbook
 
-## Hosting
+## Competition workbook
 
-Demo mode works without credentials. For private classrooms use the local SQLite schema or apply prisma/hosted.sql as an administrator in Supabase. Set SUPABASE_URL and a server-only SUPABASE_SECRET_KEY for hosted private rooms. Reapply the hosted SQL when upgrading from an earlier release. It updates the diagnosis function so a repeated check can replace the category while keeping the event and any recorded correction. It also revokes the old public RPC grants and preserves legacy rows for archival use. The API excludes those rows because their ownership and category are unverified. Back up data before schema changes. A web app rollback should keep the legacy grants revoked.
+Open `competition/workbook.html` in a browser to use the local workbook. It does not upload or autosave entries. Download your draft to keep it. Do not commit completed drafts, personal team details, or identifiable student work.
 
-Sign in from the homepage to open your Classroom. Account setup and registration are covered in the [Supabase setup and rollout guide](supabase/README.md). Existing local roster records remain separate. The public worksheet checker and Judge Demo run without account credentials.
-
-Set CLASSROOM_SESSION_SECRET to a randomly generated base64url secret of at least 32 bytes. Set CLASSROOM_MEMBERS_JSON to an array of entries with \`room\`, \`member\`, \`role\` and \`digest\`. Use a stable pseudonymous member ID and role \`student\` or \`teacher\`. Generate one independent random 32-byte base64url credential per member and store its SHA-256 hex digest in the roster. Share the credential privately with that member. The room menu joins and leaves a classroom. A signed session cookie lasts eight hours, uses HttpOnly and SameSite=Strict, and requires HTTPS outside loopback. Remove or rotate a roster entry to revoke access, and redeploy when configuration changes.
-
-Set APP_ORIGIN to the browser's public origin, such as \`https://math.example.org\`, if a reverse proxy changes the request authority seen by Next. Leave it empty for local development.
-
-Each member can contribute at most one identical checked prefix per UTC day. Corrections also match the recorded member, room, and work fingerprint. Unknown misconceptions are counted separately and excluded from skill recommendations. Paid calls are limited to 6 per minute and 24 per day per member and 120 per day across the deployment. Private diagnosis submissions have separate limits when the provider is disabled. Grant database and provider secrets only to the backend.
-
-The whiteboard uses the existing image pipeline. In demo mode enter a transcription after drawing. Teacher CSV covers all skills for the last seven days. Generate a warm-up before copying, printing or presenting it.
-
-## Worksheet tutoring
-
-The checker shows the original work, the first invalid line, and the rule that failed. A unique local error pattern can suggest a misconception. When the pattern is ambiguous or only matches by similarity, students still get the mathematical finding, a guiding question, and the chance to correct the step.
-
-A verified correction with a supported diagnosis unlocks one exercise on the same skill. Signed-in students' first scoreable answer supplies one Bayesian Knowledge Tracing observation for that worksheet transition. Retries let students practise without adding observations. Guest estimates last for the current visit. Apply the worksheet tutoring migration before serving the new signed-in flows. Teacher reports show aggregate tutoring outcomes from turned-in assignments. Independently checked work and draft tutoring outcomes stay private.
-
-Private classrooms require durable storage. When it is unavailable the API rejects the request. The public demo continues to use synthetic data.
-
-Run the mobile, whiteboard, and teacher tool checks against a running demo server with Playwright Chromium installed.
-
-```sh
-node tests/v2.mjs http://localhost:3000
-```
-
-## Competition walkthrough
-
-Open `/?judge=1` or choose **Judge Demo Mode**. Compare the prepared lines, check the sample, expand **How AI Diagnosed This**, verify a correction, and generate a class warm-up. The judge flow uses a deterministic demo provider, a freshly seeded report. It bypasses model requests and database writes. Its sample match indicator compares with a prepared transcription and does not measure OCR accuracy. Connected scans show the provider's reported confidence where available.
-
-The diagnosis safety indicator covers the selected question and three hints. The server checks the exact approved wording, the skill ID, hint count and numeric content. It is a per-response check, not a guarantee about model performance.
-
-The student workspace, teacher and impact pages support English and Spanish. Contrast and larger text preferences persist on this browser. The impact page documents limitations and safeguards. Automated checks do not establish WCAG conformance or legal compliance.
-
-Run the guided browser journey with a demo server running.
-
-```sh
-node --import tsx tests/judge.mjs http://localhost:3000
-```
-
-## Challenge edition
-
-Open the [guided demo](https://misconception-ai.vercel.app/?judge=1) or [live model check](https://misconception-ai.vercel.app/impact#evidence). The demo uses prepared transcription, arithmetic/linear equivalence checks and a six-label nearest-centroid classifier. The 17-category taxonomy is available to the optional remote model.
-
-The local classifier checks operations and uses similarity to 136 synthetic training pairs as a fallback. The 30 synthetic development cases in lib/evaluation.ts informed development. Results on held-out examples and the verification limits are recorded in [QA remediation](output/remediation/REPORT.md). Reproduce the in-app development benchmark via npm test or POST /api/evaluate with a JSON classCode of DEMO.
-
-Open competition/workbook.html locally for the team’s own proposal, credits and print export. Drafts must be downloaded before leaving the page. Never commit filled workbooks or identifiable student work. The reference is the [Presidential SI Challenge Student Standard Track guidance](https://orise.orau.gov/si-challenge/complete-the-challenge/requirements.html). Confirm current rules and eligibility separately.
-
-### Reviewing uncertain predictions
-
-Open [blind review](https://misconception-ai.vercel.app/review) to choose a stopping point and possible explanation before seeing the demo decision. The six selected synthetic cases come from the development set. Choices are held in component state only. Run node tests/review.mjs http://localhost:3000 against a running instance.
-
-The evaluation scores the stopping point on all 30 cases. A specific prediction must match the reference to earn classification credit. The 48 examples on /compare form a separate controlled test.
+The workbook is a planning aid, not a finished submission. Teams should write and verify their own proposal, describe their actual contributions and deployment, test the team-created video link, and check the current [Student Standard requirements](https://orise.orau.gov/si-challenge/complete-the-challenge/requirements.html) and [scoring guide](https://orise.orau.gov/si-challenge/resources/scoring-guides.html).

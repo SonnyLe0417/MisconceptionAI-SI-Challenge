@@ -10,6 +10,7 @@ try {
   await p.goto(
     pathToFileURL(process.cwd() + "/competition/workbook.html").href,
   );
+  for (const field of await p.locator("textarea.story").all()) await field.fill("");
   await p.locator("textarea").first().fill("Test draft text.");
   assert.match(await p.locator("output").innerText(), /^3 words/);
   const video = p.locator("#videoLink");

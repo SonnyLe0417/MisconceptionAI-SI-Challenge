@@ -44,6 +44,9 @@ for (const name of [
   "OPENAI_API_KEY",
   "AI_BASE_URL",
   "AI_API_KEY",
+  "GEMINI_API_KEY",
+  "GEMINI_MODEL",
+  "AI_PROVIDER",
 ])
   env[name] = "";
 const hosts = [];
@@ -353,6 +356,7 @@ try {
   await once(stub, "listening");
   const stubUrl = "http://127.0.0.1:" + stub.address().port;
   await start(remote, {
+    AI_PROVIDER: "openai",
     AI_API_KEY: "synthetic-remediation-key",
     AI_BASE_URL: stubUrl,
     SUPABASE_URL: stubUrl,
@@ -413,7 +417,7 @@ try {
   }
   await verify("RC-03 repeats refresh teacher rankings and preserve correction credit", async () => {
     const origin = "http://127.0.0.1:3284";
-    await start(origin, { AI_API_KEY: "synthetic-remediation-key", AI_BASE_URL: stubUrl });
+    await start(origin, { AI_PROVIDER: "openai", AI_API_KEY: "synthetic-remediation-key", AI_BASE_URL: stubUrl });
     const cookie = await joinMember(origin, remoteTeacher);
     const call = (path, data) => post(origin, path, data, cookie, remoteTeacher.room);
     const initial = await call("diagnose", { work });

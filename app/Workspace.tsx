@@ -4,7 +4,7 @@ import { previewMath } from "../lib/expression";
 import { useLanguage } from "./locale";
 import { tourEvent } from "../lib/tourEvent";
 import { Tour, Explain, type Extracted } from "./Tour";
-import { useState, useRef, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import {
   Upload,
   Camera,
@@ -42,7 +42,51 @@ import type { z } from "zod";
 import "./worksheet.css";
 function StudentMath({ value }: { value: string }) {
   const preview = previewMath(value);
-  return preview ? <MathLine s={preview} /> : <span>{value}</span>;
+  if (preview) return <MathLine s={preview} />;
+  return value.trim() ? <span className="math-raw">{value}</span> : null;
+}
+
+const MATH_KEYS: { label: string; insert: string; offset?: number; en: string; es: string }[] = [
+  { label: "×", insert: " × ", en: "Insert multiply", es: "Insertar multiplicación" },
+  { label: "÷", insert: " ÷ ", en: "Insert divide", es: "Insertar división" },
+  { label: "−", insert: " − ", en: "Insert minus", es: "Insertar menos" },
+  { label: "/", insert: "/", en: "Insert fraction slash", es: "Insertar barra de fracción" },
+  { label: "( )", insert: "()", offset: -1, en: "Insert parentheses", es: "Insertar paréntesis" },
+  { label: "^", insert: "^", en: "Insert exponent", es: "Insertar exponente" },
+  { label: "√", insert: "√()", offset: -1, en: "Insert square root", es: "Insertar raíz cuadrada" },
+  { label: "| |", insert: "||", offset: -1, en: "Insert absolute value", es: "Insertar valor absoluto" },
+  { label: "=", insert: " = ", en: "Insert equals", es: "Insertar igual" },
+  { label: "%", insert: "%", en: "Insert percent", es: "Insertar porcentaje" },
+];
+
+function MathKeypad({
+  onInsert,
+  disabled = false,
+}: {
+  onInsert: (text: string, cursorOffset?: number) => void;
+  disabled?: boolean;
+}) {
+  const { l } = useLanguage();
+  return (
+    <div
+      className="math-keypad"
+      role="toolbar"
+      aria-label={l("Math symbols", "Símbolos matemáticos")}
+    >
+      {MATH_KEYS.map((key) => (
+        <button
+          key={key.label}
+          type="button"
+          disabled={disabled}
+          aria-label={l(key.en, key.es)}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => onInsert(key.insert, key.offset)}
+        >
+          {key.label}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 export default function Workspace() {
@@ -90,6 +134,10 @@ export default function Workspace() {
   const feedbackHeading = useRef<HTMLHeadingElement>(null);
   const analysisHeading = useRef<HTMLHeadingElement>(null);
   const practiceArea = useRef<HTMLDivElement>(null);
+  const activeStepRef = useRef(0);
+  const stepInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const fixInputRef = useRef<HTMLInputElement>(null);
+  const pendingCursorRef = useRef<{ kind: "step" | "fix"; index: number; pos: number } | null>(null);
   const guestExercises = useRef(new Map<string, PracticeRound>());
   const [round, setRound] = useState<PracticeRound>();
   const guestMastery = useRef(new Map<number, number>());
@@ -193,6 +241,50 @@ export default function Workspace() {
   function editSteps(lines: string[]) {
     invalidateReview();
     setWork(lines);
+  }
+
+  useLayoutEffect(() => {
+    const pending = pendingCursorRef.current;
+    if (!pending) return;
+    pendingCursorRef.current = null;
+    const el = pending.kind === "step" ? stepInputRefs.current[pending.index] : fixInputRef.current;
+    if (!el) return;
+    el.focus();
+    el.setSelectionRange(pending.pos, pending.pos);
+  }, [work, fix]);
+
+  function insertIntoStep(token: string, cursorOffset = 0) {
+    if (busy || !work.length) return;
+    const targetIndex = Math.min(Math.max(0, activeStepRef.current), work.length - 1);
+    const input = stepInputRefs.current[targetIndex];
+    const current = work[targetIndex] ?? "";
+    const start = input?.selectionStart ?? current.length;
+    const end = input?.selectionEnd ?? start;
+    const next = current.slice(0, start) + token + current.slice(end);
+    if (next.length > 200) return;
+    pendingCursorRef.current = {
+      kind: "step",
+      index: targetIndex,
+      pos: start + token.length + cursorOffset,
+    };
+    editSteps(work.map((line, j) => (j === targetIndex ? next : line)));
+  }
+
+  function insertIntoFix(token: string, cursorOffset = 0) {
+    if (busy) return;
+    const input = fixInputRef.current;
+    const start = input?.selectionStart ?? fix.length;
+    const end = input?.selectionEnd ?? start;
+    const next = fix.slice(0, start) + token + fix.slice(end);
+    if (next.length > 200) return;
+    pendingCursorRef.current = {
+      kind: "fix",
+      index: 0,
+      pos: start + token.length + cursorOffset,
+    };
+    cancel();
+    type(next);
+    success(undefined);
   }
 
   function chooseTopic(topic: number) {
@@ -750,9 +842,15 @@ export default function Workspace() {
                   <div className="min-w-0 flex-1">
                     {!result && (
                       <input
+                        ref={(el) => {
+                          stepInputRefs.current[i] = el;
+                        }}
                         aria-label={l("Step ", "Paso ") + (i + 1)}
                         value={s}
                         disabled={busy}
+                        onFocus={() => {
+                          activeStepRef.current = i;
+                        }}
                         onPaste={(event) => pasteSteps(event, i)}
                         onKeyDown={(event) => {
                           if (
@@ -804,22 +902,25 @@ export default function Workspace() {
                 </div>
               ))}
               {!result && (
-                <div className="actions">
-                  <button
-                    disabled={busy || work.length >= 20}
-                    onClick={() => editSteps([...work, ""])}
-                  >
-                    <Plus />
-                    {l("Add line", "Añadir línea")}
-                  </button>
-                  <button
-                    className="primary transcription-check"
-                    disabled={busy || work.some((l) => !l.trim())}
-                    onClick={checkSteps}
-                  >
-                    {image ? l("Confirm transcription and check", "Confirmar transcripción y revisar") : l("Check steps", "Revisar pasos")} <ArrowRight />
-                  </button>
-                </div>
+                <>
+                  <MathKeypad disabled={busy} onInsert={insertIntoStep} />
+                  <div className="actions">
+                    <button
+                      disabled={busy || work.length >= 20}
+                      onClick={() => editSteps([...work, ""])}
+                    >
+                      <Plus />
+                      {l("Add line", "Añadir línea")}
+                    </button>
+                    <button
+                      className="primary transcription-check"
+                      disabled={busy || work.some((l) => !l.trim())}
+                      onClick={checkSteps}
+                    >
+                      {image ? l("Confirm transcription and check", "Confirmar transcripción y revisar") : l("Check steps", "Revisar pasos")} <ArrowRight />
+                    </button>
+                  </div>
+                </>
               )}
               {result && (
                 <div className="actions flex-wrap">
@@ -838,12 +939,15 @@ export default function Workspace() {
                 </button>
               )}
               {idx === -1 && (
-                <p>
-                  {l(
-                    "No error detected. Can you explain each change?",
-                    "No se detectaron errores. ¿Puedes explicar cada cambio?",
-                  )}
-                </p>
+                <div className="good valid-summary" role="status">
+                  <Check aria-hidden="true" />
+                  <p>
+                    {l(
+                      "No error detected. Can you explain each change?",
+                      "No se detectaron errores. ¿Puedes explicar cada cambio?",
+                    )}
+                  </p>
+                </div>
               )}
             </section>
           </div>
@@ -949,39 +1053,49 @@ export default function Workspace() {
                 </div>
               )}
               {!fixed && (
-                <form
-                  className="correction-form"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    run(
-                      "verify-step",
-                      { work: work.slice(0, idx + 1), id: result.id, fix, ...(prepared && {classCode:"DEMO"}) },
-                      (r) => {
-                        success(r.valid);
-                        if (judge && r.valid && !result.uncertain)
-                          tourEvent(result.skill, true);
-                        if (r.valid) startPractice();
-                      },
-                    );
-                  }}
-                >
-                  <input
-                    required
-                    maxLength={200}
-                    aria-label={l("Fix Step ", "Corregir paso ") + (idx + 1)}
-                    placeholder={l("Fix Step ", "Corregir paso ") + (idx + 1)}
-                    value={fix}
-                    disabled={busy}
-                    onChange={(e) => {
-                      cancel();
-                      type(e.target.value);
-                      success(undefined);
+                <>
+                  <form
+                    className="correction-form"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      run(
+                        "verify-step",
+                        { work: work.slice(0, idx + 1), id: result.id, fix, ...(prepared && {classCode:"DEMO"}) },
+                        (r) => {
+                          success(r.valid);
+                          if (judge && r.valid && !result.uncertain)
+                            tourEvent(result.skill, true);
+                          if (r.valid) startPractice();
+                        },
+                      );
                     }}
-                  />
-                  <button disabled={busy || !fix.trim()} className="primary shrink-0">
-                    {l("Check fix", "Verificar")}
-                  </button>
-                </form>
+                  >
+                    <input
+                      ref={fixInputRef}
+                      required
+                      maxLength={200}
+                      aria-label={l("Fix Step ", "Corregir paso ") + (idx + 1)}
+                      placeholder={l("Fix Step ", "Corregir paso ") + (idx + 1)}
+                      value={fix}
+                      disabled={busy}
+                      onChange={(e) => {
+                        cancel();
+                        type(e.target.value);
+                        success(undefined);
+                      }}
+                    />
+                    <button disabled={busy || !fix.trim()} className="primary shrink-0">
+                      {l("Check fix", "Verificar")}
+                    </button>
+                  </form>
+                  <MathKeypad disabled={busy} onInsert={insertIntoFix} />
+                  {fix.trim() && (
+                    <div className="fix-preview">
+                      <small>{l("Preview", "Vista previa")}</small>
+                      <StudentMath value={fix} />
+                    </div>
+                  )}
+                </>
               )}
               {fixed === false && (
                 <p role="status">

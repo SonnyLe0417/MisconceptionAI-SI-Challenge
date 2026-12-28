@@ -12,7 +12,7 @@ import {
 import { classify } from "../lib/classifier";
 import { DemoProvider, aiApiKey } from "../lib/provider";
 
-test("Gemini key is selected only for the Gemini provider", () => {
+test("Gemini key is selected as primary or fallback", () => {
   const before = { provider:process.env.AI_PROVIDER, gemini:process.env.GEMINI_API_KEY, openai:process.env.AI_API_KEY };
   try {
     process.env.GEMINI_API_KEY="gemini-test";
@@ -21,6 +21,8 @@ test("Gemini key is selected only for the Gemini provider", () => {
     assert.equal(aiApiKey(),"gemini-test");
     process.env.AI_PROVIDER="openai";
     assert.equal(aiApiKey(),"openai-test");
+    delete process.env.AI_API_KEY;
+    assert.equal(aiApiKey(),"gemini-test");
     process.env.AI_PROVIDER="demo";
     assert.equal(aiApiKey(),undefined);
   } finally {

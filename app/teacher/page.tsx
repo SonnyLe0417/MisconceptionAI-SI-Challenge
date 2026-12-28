@@ -55,39 +55,43 @@ export default function Teacher() {
         </Tour>
       )}
       <div className="row">
-        <h1>{l("Class insights", "Resumen de la clase")}</h1>
+        <div>
+          <h1>{l("Class insights", "Resumen de la clase")}</h1>
+          <p>
+            {code} ·{" "}
+            {l(
+              "Class submissions · Last 7 days",
+              "Entregas de la clase · Últimos siete días",
+            )}
+          </p>
+        </div>
         {data && <Export data={data} code={code} />}
       </div>
-      <a className="block mb-4" href="/review">
-        {l(
-          "Can you spot when the model needs a teacher? Try a blind review →",
-          "¿Cuándo necesita ayuda el modelo? Prueba la revisión a ciegas →",
+      <div className="teacher-meta">
+        <a className="profile-text-link" href="/review">
+          {l(
+            "Can you spot when the model needs a teacher? Try a blind review →",
+            "¿Cuándo necesita ayuda el modelo? Prueba la revisión a ciegas →",
+          )}
+        </a>
+        {data?.temporary && !judge && (
+          <small>
+            {l(
+              "Temporary demo data · resets when the server restarts",
+              "Datos de muestra temporales · se reinician al reiniciar el servidor",
+            )}
+          </small>
         )}
-      </a>
+        {code === "DEMO" && (!judge || !data?.sampleEvent) && (
+          <small>
+            {l(
+              "Demo class · Includes synthetic submissions",
+              "Clase demo · Incluye entregas simuladas",
+            )}
+          </small>
+        )}
+      </div>
       {judge && data?.sampleEvent && <SampleJourney event={data.sampleEvent} />}
-      {data?.temporary && !judge && (
-        <small>
-          {l(
-            "Temporary demo data · resets when the server restarts",
-            "Datos de muestra temporales",
-          )}
-        </small>
-      )}
-      {code === "DEMO" && (!judge || !data?.sampleEvent) && (
-        <small>
-          {l(
-            "Demo class · Includes synthetic submissions",
-            "Clase demo · Incluye entregas simuladas",
-          )}
-        </small>
-      )}
-      <p>
-        {code} ·{" "}
-        {l(
-          "Class submissions · Last 7 days",
-          "Entregas de la clase · Últimos siete días",
-        )}
-      </p>
       {notice}
       {data && (
         <>
@@ -103,7 +107,7 @@ export default function Teacher() {
               "Top misconception",
               "Self-resolution rate",
             ].map((k, i) => (
-              <section key={k} className="card">
+              <section key={k} className="card teacher-kpi">
                 <p>
                   {es
                     ? [
@@ -143,14 +147,14 @@ export default function Teacher() {
                 <BarChart
                   data={data.rank.slice(0, 5)}
                   layout="vertical"
-                  margin={{ right: 75 }}
+                  margin={{ right: 56, left: 4 }}
                 >
                   <XAxis type="number" hide domain={[0, 100]} />
                   <YAxis
                     dataKey="name"
                     tickFormatter={tr}
                     type="category"
-                    width={125}
+                    width={142}
                     tick={{ fontSize: 12 }}
                   />
                   <Bar
@@ -161,17 +165,21 @@ export default function Teacher() {
                     label={{
                       position: "right",
                       fontSize: 12,
-                      formatter: (_: unknown, i?: number) => String(_) + "%",
+                      formatter: (value: unknown) => `${value ?? 0}%`,
                     }}
                   />
-                  <Tooltip />
+                  <Tooltip
+                    formatter={(value) => [`${value ?? 0}%`, l("Share", "Porcentaje")]}
+                  />
                 </BarChart>
               </ResponsiveContainer>
-              {data.rank.slice(0, 5).map((r) => (
-                <small key={r.skill}>
-                  {tr(r.name)} · {r.n} ({r.pct}%)
-                </small>
-              ))}
+              <div className="teacher-bar-legend">
+                {data.rank.slice(0, 5).map((r) => (
+                  <small key={r.skill}>
+                    {tr(r.name)} · {r.n} ({r.pct}%)
+                  </small>
+                ))}
+              </div>
             </section>
             <section className="card">
               <h2>{l("Misconception trends", "Evolución de los errores")}</h2>
@@ -186,7 +194,12 @@ export default function Teacher() {
                   <CartesianGrid vertical={false} />
                   <XAxis dataKey="day" fontSize={11} />
                   <YAxis unit="%" width={42} fontSize={11} />
-                  <Tooltip />
+                  <Tooltip
+                    formatter={(value, name) => [
+                      value === null || value === undefined ? "—" : `${value}%`,
+                      typeof name === "string" ? tr(name) : name,
+                    ]}
+                  />
                   <Legend />
                   {data.rank.slice(0, 3).map((r, i) => (
                     <Line

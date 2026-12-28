@@ -130,3 +130,91 @@
   .repaired-step:has(.worksheet-follow-up) { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto 1fr; gap: 16px 24px; }
   .repaired-step .worksheet-follow-up { grid-area: 1 / 2 / 3 / 3; }
 }
+.math-keypad {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 10px;
+}
+.math-keypad button {
+  min-width: 38px;
+  min-height: 38px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1;
+}
+.math-keypad button:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: var(--raised);
+  color: var(--blue);
+}
+.fix-preview {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  margin-top: 10px;
+  padding: 8px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--ground);
+  min-width: 0;
+}
+.fix-preview small {
+  font-weight: 600;
+  color: var(--muted);
+}
+.math-raw {
+  display: inline-block;
+  max-width: 100%;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.92em;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--raised);
+}
+.valid-summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  border-inline-start: 3px solid #2b624a;
+}
+.valid-summary svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.valid-summary p {
+  margin: 0;
+  color: inherit;
+  font-weight: 500;
+}
+.contrast .math-keypad button {
+  background: white;
+  color: black;
+  border-color: black;
+}
+.contrast .fix-preview {
+  background: white;
+  border-color: black;
+}
+.contrast .math-raw {
+  background: white;
+  color: black;
+  border: 1px solid black;
+}
+.contrast .valid-summary {
+  background: #ceffea;
+  color: #001f07;
+  border-color: #005226;
+}

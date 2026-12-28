@@ -4,7 +4,7 @@ import type { comparison } from "../../lib/comparison";
 import { skills } from "../../lib/taxonomy";
 import { MathLine } from "../shared";
 import { useLanguage } from "../locale";
-import { ArrowRight, Eye, RotateCcw } from "lucide-react";
+import { ArrowLeft, ArrowRight, Eye, RotateCcw } from "lucide-react";
 
 export default function Compare({
   cases,
@@ -25,6 +25,9 @@ export default function Compare({
         {l("Reasoning lab · Synthetic pair", "Laboratorio · Par sintético")}{" "}
         {i + 1} / {cases.length}
       </small>
+      <div className="compare-track" aria-hidden="true">
+        <span style={{ width: `${((i + 1) / cases.length) * 100}%` }} />
+      </div>
       <h1>
         {l(
           "Same wrong answer. Different mistakes.",
@@ -150,6 +153,15 @@ export default function Compare({
           <button onClick={() => reset(i)}>
             <RotateCcw />
             {l("Replay", "Repetir")}
+          </button>
+        )}
+        {(phase === 2 || i > 0) && (
+          <button
+            type="button"
+            onClick={() => reset((i - 1 + cases.length) % cases.length)}
+          >
+            <ArrowLeft aria-hidden="true" />
+            {l("Previous pair", "Par anterior")}
           </button>
         )}
         <a href="/?judge=1">{l("Try the scanner", "Probar el escáner")}</a>
