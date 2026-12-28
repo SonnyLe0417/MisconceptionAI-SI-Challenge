@@ -1,9 +1,10 @@
 import { createHash, randomBytes } from "node:crypto";
+import { NextResponse } from "next/server";
 import sharp from "sharp";
 import { z } from "zod";
 import { ApiError, readJson, sameOrigin } from "../../../lib/access";
 import { MathInputError, previewMath } from "../../../lib/expression";
-import { authClient, learningAdmin, learningCommand, learningConfigured, profileCommand, requestOrigin, safeNextPath, worksheetCommand } from "../../../lib/learning-server";
+import { authClient, createRouteAuthClient, learningAdmin, learningCommand, learningConfigured, profileCommand, requestOrigin, safeNextPath, worksheetCommand } from "../../../lib/learning-server";
 import { profileLength, profileLimits, profilePhotoLimit } from "../../../lib/profile";
 import { libraryCoverBytes, libraryCoverDimension, libraryCursor, libraryEntry, libraryPageSize } from "../../../lib/library";
 import { DemoProvider } from "../../../lib/provider";
@@ -269,9 +270,10 @@ export async function POST(request: Request) {
       const body = await readAction(payload, action);
       const next = safeNextPath(body.next, "/classroom");
       const redirectTo = `${requestOrigin(request)}/api/auth/callback?next=${encodeURIComponent(next)}`;
-      const { data, error } = await supabase.auth.signInWithOAuth({
+      const { supabase: oauthClient, applyCookies } = await createRouteAuthClient(request);
+      const { data, error } = await oauthClient.auth.signInWithOAuth({
         provider: "google",
-        options: { redirectTo },
+        options: { redirectTo, queryParams: { prompt: "select_account" } },
       });
       if (error || !data?.url) {
         throw new ApiError(
@@ -279,7 +281,12 @@ export async function POST(request: Request) {
           "Google sign-in is not available right now. Check Supabase Google provider settings or use email sign-in.",
         );
       }
-      return json({ url: data.url });
+      return applyCookies(
+        NextResponse.json(
+          { url: data.url },
+          { headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" } },
+        ),
+      );
     }
     if (action === "verify" || action === "reset") {
       const body = await readAction(payload, action);

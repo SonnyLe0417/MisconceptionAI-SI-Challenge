@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import type { NextResponse } from "next/server";
 import { ApiError } from "./access";
 
 function configuration() {
@@ -69,6 +70,60 @@ export async function authClient(request: Request) {
       setAll: (values) => values.forEach(({ name, value, options }) => jar.set(name, value, options)),
     },
   });
+}
+
+export async function createRouteAuthClient(request: Request) {
+  const config = configuration();
+  if (!config) throw new ApiError(503, "Classroom accounts are unavailable.");
+  const jar = await cookies();
+  const url = new URL(request.url);
+  const authority = request.headers.get("host") ?? url.host;
+  const forwardedProto = request.headers
+    .get("x-forwarded-proto")
+    ?.split(",")[0]
+    ?.trim()
+    .toLowerCase();
+  const loopback = /^(?:localhost|127\.0\.0\.1|\[::1\])(?::\d+)?$/i.test(authority);
+  const secure =
+    !loopback ||
+    url.protocol === "https:" ||
+    forwardedProto === "https" ||
+    process.env.APP_ORIGIN?.startsWith("https:") === true ||
+    process.env.VERCEL === "1";
+  const pending: {
+    name: string;
+    value: string;
+    options?: Parameters<NextResponse["cookies"]["set"]>[2];
+  }[] = [];
+  const supabase = createServerClient(config.url, config.publishable, {
+    cookieOptions: { name: "misconception_auth", httpOnly: true, sameSite: "lax", secure },
+    cookies: {
+      getAll: () => jar.getAll(),
+      setAll: (values) => {
+        for (const { name, value, options } of values) {
+          pending.push({
+            name,
+            value,
+            options: options as Parameters<NextResponse["cookies"]["set"]>[2],
+          });
+          try {
+            jar.set(name, value, options);
+          } catch {
+            // Route handler responses apply pending cookies directly via applyCookies().
+          }
+        }
+      },
+    },
+  });
+  return {
+    supabase,
+    applyCookies(response: NextResponse): NextResponse {
+      for (const { name, value, options } of pending) {
+        response.cookies.set(name, value, options);
+      }
+      return response;
+    },
+  };
 }
 
 export function learningAdmin() {

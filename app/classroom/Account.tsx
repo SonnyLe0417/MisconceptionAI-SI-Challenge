@@ -19,14 +19,32 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
   const [seconds, setSeconds] = useState(0);
   useEffect(() => {
     if (typeof window === "undefined") return;
-    if (new URLSearchParams(window.location.search).get("authError") === "google") {
-      notice(
-        l(
-          "Google sign-in could not be completed. Please try again or use email.",
-          "No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo o usa tu correo.",
-        ),
-      );
-    }
+    const params = new URLSearchParams(window.location.search);
+    const authError = params.get("authError");
+    if (!authError) return;
+    const messages: Record<string, string> = {
+      provider: l(
+        "Google sign-in was cancelled or denied. Please try again or use email.",
+        "Se canceló o rechazó el inicio de sesión con Google. Inténtalo de nuevo o usa tu correo.",
+      ),
+      missing_code: l(
+        "Google sign-in did not return a login code. Check your Supabase Redirect URLs and try again.",
+        "Google no devolvió un código de acceso. Revisa las URL de redirección en Supabase e inténtalo de nuevo.",
+      ),
+      exchange: l(
+        "Google sign-in session could not be verified. Please try again (cookies must be enabled) or use email.",
+        "No se pudo verificar la sesión de Google. Inténtalo de nuevo (con cookies habilitadas) o usa tu correo.",
+      ),
+      google: l(
+        "Google sign-in could not be completed. Please try again or use email.",
+        "No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo o usa tu correo.",
+      ),
+    };
+    notice(messages[authError] ?? messages.google);
+    params.delete("authError");
+    const cleanQuery = params.toString();
+    const cleanUrl = `${window.location.pathname}${cleanQuery ? `?${cleanQuery}` : ""}${window.location.hash}`;
+    window.history.replaceState(null, "", cleanUrl);
     // Only check the callback query flag on mount.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
