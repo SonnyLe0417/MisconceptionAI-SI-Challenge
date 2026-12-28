@@ -431,6 +431,9 @@
   margin-bottom: 4px;
   font-size: 14px;
 }
+.universal-practice button {
+  margin-top: 8px;
+}
 .universal-thread {
   display: grid;
   gap: 12px;
@@ -590,7 +593,13 @@
 .contrast .inline-math,
 .contrast .universal-starter-chip,
 .contrast .checker-mode,
-.contrast .verify-badge {
+.contrast .verify-badge,
+.contrast .universal-topic,
+.contrast .universal-status,
+.contrast .universal-practice,
+.contrast .universal-line-tag,
+.contrast .scan-topic-pill,
+.contrast .universal-hint-toggle {
   background: white;
   color: black;
   border-color: black;

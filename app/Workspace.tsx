@@ -174,6 +174,7 @@ export default function Workspace() {
   const [scan, extracted] = useState<(Extracted | null)[]>([]);
   const [universalResult, setUniversalResult] = useState<z.infer<typeof universalAnalysis>>();
   const [tutorHistory, setTutorHistory] = useState<TutorMessage[]>([]);
+  const [pendingFollowUp, setPendingFollowUp] = useState<string>();
   const [scanMeta, setScanMeta] = useState<{ topic?: string; kind?: "steps" | "problem" }>();
   const [preparing, setPreparing] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
@@ -260,6 +261,7 @@ export default function Workspace() {
     show(undefined);
     setUniversalResult(undefined);
     setTutorHistory([]);
+    setPendingFollowUp(undefined);
     hint(0);
     type("");
     success(undefined);
@@ -399,12 +401,18 @@ export default function Workspace() {
   }
 
   function runUniversalTutor(lines: string[]) {
+    const photo = image.startsWith("data:image/jpeg;base64,") ? image : undefined;
     run(
       "tutor",
-      { work: [...lines], language: es ? "es" : "en" },
+      {
+        work: [...lines],
+        language: es ? "es" : "en",
+        ...(photo ? { image: photo } : {}),
+      },
       (r) => {
         setUniversalResult(r);
         setTutorHistory([]);
+        setPendingFollowUp(undefined);
         requestAnimationFrame(() => {
           const el = document.getElementById("universal-feedback-heading");
           el?.focus({ preventScroll: true });
@@ -422,7 +430,7 @@ export default function Workspace() {
     const priorHistory = tutorHistory
       .map((turn) => ({ role: turn.role, text: turn.text }))
       .slice(-6);
-    setTutorHistory((prev) => [...prev, { role: "student", text: message }]);
+    setPendingFollowUp(message);
     run(
       "tutor-followup",
       {
@@ -433,8 +441,10 @@ export default function Workspace() {
         language: es ? "es" : "en",
       },
       (reply) => {
+        setPendingFollowUp(undefined);
         setTutorHistory((prev) => [
           ...prev,
+          { role: "student", text: message },
           {
             role: "tutor",
             text: reply.reply,
@@ -443,6 +453,10 @@ export default function Workspace() {
           },
         ]);
         onDone(reply);
+      },
+      () => {
+        setPendingFollowUp(undefined);
+        return false;
       },
     );
   }
@@ -490,7 +504,15 @@ export default function Workspace() {
       await classroomRequest("independent", { title: l("Independent worksheet", "Hoja independiente"), lines, cover });
       if (revision.current === version) location.assign("/library");
     } catch (error) {
-      if (revision.current === version) warn(error instanceof Error ? error.message : "Could not save your private worksheet.");
+      if (revision.current === version)
+        warn(
+          error instanceof Error
+            ? error.message
+            : l(
+                "Could not save your private worksheet.",
+                "No se pudo guardar tu hoja privada.",
+              ),
+        );
     } finally {
       copyPending.current = false;
       setSavingCopy(false);
@@ -539,7 +561,12 @@ export default function Workspace() {
     setPreparing(true);
     try {
       if (typeof source === "string" && !source.startsWith("data:image/"))
-        throw Error("Choose a JPG, PNG, or WebP image up to 10 MB.");
+        throw Error(
+          l(
+            "Choose a JPG, PNG, or WebP image up to 10 MB.",
+            "Elige una imagen JPG, PNG o WebP de hasta 10 MB.",
+          ),
+        );
       const f = typeof source === "string"
         ? new File([dataUrlToBlob(source)], "worksheet.jpg", { type: "image/jpeg" })
         : source;
@@ -606,7 +633,12 @@ export default function Workspace() {
       stream(true);
     } catch {
       if (generation === captureGeneration.current)
-        warn("Camera unavailable. Allow camera access or upload a photo.");
+        warn(
+          l(
+            "Camera unavailable. Allow camera access or upload a photo.",
+            "Cámara no disponible. Permite el acceso a la cámara o sube una foto.",
+          ),
+        );
     }
   }
   function stop() {
@@ -1520,6 +1552,8 @@ export default function Workspace() {
               onEdit={resume}
               onAsk={askUniversalFollowUp}
               history={tutorHistory}
+              usedPhoto={image.startsWith("data:image/jpeg;base64,")}
+              pendingMessage={pendingFollowUp}
               notice={<>{statusBanner}{notice}</>}
             />
           )}

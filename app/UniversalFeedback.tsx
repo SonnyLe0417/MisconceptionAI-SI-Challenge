@@ -70,6 +70,8 @@ export function UniversalFeedback({
   onAsk,
   history,
   notice,
+  usedPhoto = false,
+  pendingMessage,
 }: {
   analysis: Analysis;
   work: string[];
@@ -78,6 +80,8 @@ export function UniversalFeedback({
   onAsk: (message: string, onDone: (reply: FollowUp) => void) => void;
   history: TutorMessage[];
   notice: React.ReactNode;
+  usedPhoto?: boolean;
+  pendingMessage?: string;
 }) {
   const { l } = useLanguage();
   const [hintLevel, setHintLevel] = useState(0);
@@ -298,6 +302,21 @@ export function UniversalFeedback({
           <p>
             <RichText text={analysis.relatedPractice} />
           </p>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              onAsk(
+                l(
+                  "Let’s try that similar problem! Can you guide me on the first step?",
+                  "¡Intentemos ese problema similar! ¿Puedes guiarme en el primer paso?",
+                ),
+                () => {},
+              )
+            }
+          >
+            {l("Try this problem", "Intentar este problema")}
+          </button>
         </div>
       )}
 
@@ -306,7 +325,7 @@ export function UniversalFeedback({
           <MessageSquare aria-hidden="true" />
           {l("Ask a follow-up or test your fix", "Haz una pregunta o prueba tu corrección")}
         </h3>
-        {history.length > 0 && (
+        {(history.length > 0 || (busy && pendingMessage)) && (
           <div className="universal-messages">
             {history.map((turn, i) => (
               <div
@@ -330,6 +349,14 @@ export function UniversalFeedback({
                 )}
               </div>
             ))}
+            {busy && pendingMessage && (
+              <div className="universal-msg universal-msg--student">
+                <small>{l("You", "Tú")}</small>
+                <p>
+                  <RichText text={pendingMessage} />
+                </p>
+              </div>
+            )}
           </div>
         )}
         <div className="universal-starters" role="group" aria-label={l("Quick follow-up prompts", "Preguntas rápidas")}>
@@ -373,6 +400,14 @@ export function UniversalFeedback({
             "Revisión universal con IA · Cualquier tema matemático. Este trabajo quedó fuera de las comprobaciones simbólicas exactas de una variable, por lo que un modelo de IA revisó tu razonamiento y generó pistas socráticas. Verifica siempre los cálculos y fórmulas clave.",
           )}
         </p>
+        {usedPhoto && (
+          <p>
+            {l(
+              "Both your uploaded photo (diagrams, graphs, and scratch work) and your confirmed transcription were reviewed together.",
+              "Se revisaron juntos tanto tu foto subida (diagramas, gráficas y borrador) como tu transcripción confirmada.",
+            )}
+          </p>
+        )}
         <p>
           {l(
             "Guest work is not stored in a database or used to train AI models.",

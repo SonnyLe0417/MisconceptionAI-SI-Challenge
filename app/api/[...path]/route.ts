@@ -78,7 +78,7 @@ export async function POST(req: Request) {
   try {
     sameOrigin(req);
     const path = new URL(req.url).pathname.slice(5);
-    const payload = await readJson(req, path === "scan" ? 3_601_024 : 32_768);
+    const payload = await readJson(req, path === "scan" || path === "tutor" ? 3_601_024 : 32_768);
     if (learningConfigured() && (path === "classroom/join" || path === "classroom/leave"))
       throw new ApiError(404, "Use Classroom to manage account memberships.");
     if (path === "classroom/leave")
@@ -157,6 +157,11 @@ export async function POST(req: Request) {
           z.strictObject({
             work: tutorWork,
             language: z.enum(["en", "es"]).default("en"),
+            image: z
+              .string()
+              .max(3600000)
+              .regex(/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/)
+              .optional(),
           }),
           body,
         );
@@ -170,7 +175,7 @@ export async function POST(req: Request) {
         } else {
           reservePublicTutor(req);
         }
-        return json(await provider.tutor(data.work, data.language));
+        return json(await provider.tutor(data.work, data.language, data.image));
       }
       case "tutor-followup": {
         if (judge)

@@ -410,6 +410,20 @@ test("tokenizeRichText safely parses inline math, bold spans, unmatched tokens, 
       { kind: "text", value: " <script>alert(1)</script>" },
     ],
   );
+  assert.deepEqual(tokenizeRichText("Solve $x^2 + 1 = 0$ next"), [
+    { kind: "text", value: "Solve " },
+    { kind: "code", value: "x^2 + 1 = 0" },
+    { kind: "text", value: " next" },
+  ]);
+  assert.deepEqual(tokenizeRichText("Costs $115.50 per week"), [
+    { kind: "text", value: "Costs $115.50 per week" },
+  ]);
+  assert.deepEqual(tokenizeRichText("Between $5 and $10 total"), [
+    { kind: "text", value: "Between $5 and $10 total" },
+  ]);
+  assert.deepEqual(tokenizeRichText("Escaped \\$x^2$ and unclosed $x+1"), [
+    { kind: "text", value: "Escaped $x^2$ and unclosed $x+1" },
+  ]);
   assert.deepEqual(tokenizeRichText("unclosed `tick and **bold"), [
     { kind: "text", value: "unclosed `tick and **bold" },
   ]);
