@@ -278,26 +278,54 @@
 @media (max-width: 480px) {
   .classroom-home-heading { align-items: flex-start; }
 }
+.auth-card {
+  width: 100%;
+  max-width: 440px;
+  margin: 16px auto;
+  padding: clamp(24px, 4vw, 38px) clamp(20px, 4vw, 34px);
+  border-radius: 22px;
+  box-shadow: 0 14px 36px #1f332a12;
+}
+.auth-card-head {
+  text-align: center;
+}
+.auth-card h2 {
+  font-family: var(--display-font);
+  font-weight: 400;
+  font-size: clamp(26px, 3.2vw, 32px);
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+  margin-bottom: 8px;
+}
+.auth-subtitle {
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.5;
+  max-width: 340px;
+  margin: 0 auto 4px;
+}
 .google-auth-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
   width: 100%;
-  min-height: 44px;
-  margin-top: 12px;
-  padding: 10px 14px;
-  border-radius: 10px;
+  min-height: 48px;
+  margin-top: 16px;
+  padding: 10px 18px;
+  border-radius: 999px;
   border: 1px solid var(--line-strong);
   background: white;
   color: var(--ink);
   font-weight: 600;
   font-size: 15px;
   cursor: pointer;
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
 }
 .google-auth-btn:hover:not(:disabled) {
   background: var(--ground);
   border-color: var(--blue);
+  box-shadow: 0 2px 8px #1f332a10;
 }
 .google-auth-btn:disabled {
   opacity: 0.65;
@@ -307,9 +335,12 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin: 14px 0;
+  margin: 18px 0;
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
 }
 .auth-divider::before,
 .auth-divider::after {
@@ -318,32 +349,78 @@
   height: 1px;
   background: var(--line);
 }
-.contrast .google-auth-btn {
+.auth-card .learning-fields {
+  gap: 12px;
+  margin: 0;
+}
+.auth-card .learning-fields label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  gap: 6px;
+}
+.auth-card .learning-fields input {
+  min-height: 46px;
+  padding: 10px 16px;
+  border-radius: 14px;
+  font-size: 15px;
+  font-weight: 400;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
+  transition: background-color 140ms var(--ease-out), border-color 140ms var(--ease-out);
+}
+.auth-card .learning-fields input:focus {
   background: white;
-  color: black;
-  border: 2px solid black;
+  border-color: var(--blue);
+  outline: 2px solid color-mix(in srgb, var(--blue) 22%, transparent);
+  outline-offset: 0;
 }
-.contrast .auth-divider {
-  color: black;
+.auth-submit {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 999px;
+  font-size: 15.5px;
+  font-weight: 600;
+  margin-top: 6px;
 }
-.contrast .auth-divider::before,
-.contrast .auth-divider::after {
-  background: black;
+.auth-footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin-top: 16px;
+}
+.auth-footer-links button {
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 500;
+  padding: 6px 8px;
+  min-height: 36px;
+  cursor: pointer;
+}
+.auth-footer-links button:hover:not(:disabled) {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  background: transparent;
 }
 .auth-mode-tabs {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 6px;
-  margin-top: 12px;
+  gap: 4px;
+  margin: 18px 0 4px;
   padding: 4px;
-  border-radius: 12px;
+  border-radius: 999px;
   border: 1px solid var(--line);
   background: var(--ground);
 }
 .auth-mode-tabs button {
   min-height: 38px;
   padding: 6px 10px;
-  border-radius: 8px;
+  border-radius: 999px;
   border: 0;
   background: transparent;
   color: var(--muted);
@@ -354,7 +431,23 @@
 .auth-mode-tabs button[aria-pressed="true"] {
   background: white;
   color: var(--ink);
-  box-shadow: 0 1px 2px #00000014;
+  box-shadow: 0 1px 3px #00000018;
+}
+.contrast .auth-card,
+.contrast .auth-card .learning-fields input,
+.contrast .google-auth-btn {
+  background: white;
+  color: black;
+  border: 2px solid black;
+}
+.contrast .auth-divider,
+.contrast .auth-subtitle,
+.contrast .auth-footer-links button {
+  color: black;
+}
+.contrast .auth-divider::before,
+.contrast .auth-divider::after {
+  background: black;
 }
 .contrast .auth-mode-tabs {
   background: white;
@@ -366,4 +459,184 @@
 .contrast .auth-mode-tabs button[aria-pressed="true"] {
   background: #00166f;
   color: white;
+}
+.onboard-card {
+  max-width: 480px;
+}
+.role-card-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  margin: 18px 0 16px;
+}
+.role-card {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1.5px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+  transition: border-color 140ms var(--ease-out), background-color 140ms var(--ease-out), box-shadow 140ms var(--ease-out);
+}
+.role-card:hover:not(:disabled) {
+  border-color: var(--blue);
+  background: white;
+}
+.role-card[aria-pressed="true"] {
+  border-color: var(--blue);
+  background: #edf5f1;
+  box-shadow: 0 0 0 1px var(--blue);
+}
+.role-card-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background: white;
+  color: var(--blue);
+  border: 1px solid var(--line);
+}
+.role-card[aria-pressed="true"] .role-card-icon {
+  background: var(--blue);
+  color: white;
+  border-color: var(--blue);
+}
+.role-card strong {
+  font-size: 15px;
+  color: var(--ink);
+}
+.role-card small {
+  font-size: 12.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.onboard-role-select select {
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  background: var(--ground);
+  border: 1px solid var(--line-strong);
+  font-size: 15px;
+}
+.classroom-checker-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 38px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: var(--ink);
+  font-size: 13.5px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.classroom-checker-link:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.classroom-add-panel {
+  border-radius: 18px;
+  box-shadow: 0 10px 28px #1f332a10;
+}
+.classroom-add-panel .learning-fields input,
+.classroom-add-panel .learning-fields textarea {
+  border-radius: 12px;
+  background: var(--ground);
+}
+.classroom-empty-card {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  max-width: 520px;
+  margin: 24px auto;
+  padding: clamp(28px, 5vw, 44px) clamp(20px, 4vw, 36px);
+  border-radius: 22px;
+  border: 1px solid var(--line);
+  background: white;
+  text-align: center;
+  box-shadow: 0 10px 28px #1f332a0c;
+}
+.classroom-empty-icon {
+  display: grid;
+  place-items: center;
+  width: 56px;
+  height: 56px;
+  border-radius: 999px;
+  background: #edf5f1;
+  color: var(--blue);
+  margin-bottom: 4px;
+}
+.classroom-empty-card h3 {
+  margin: 0;
+  font-family: var(--display-font);
+  font-weight: 400;
+  font-size: clamp(22px, 3vw, 26px);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.classroom-empty-card p {
+  margin: 0;
+  max-width: 390px;
+  color: var(--muted);
+  font-size: 14.5px;
+  line-height: 1.55;
+}
+.classroom-empty-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 8px;
+}
+.classroom-empty-actions .primary {
+  min-height: 44px;
+  padding: 10px 20px;
+  border-radius: 999px;
+}
+.classroom-empty-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 10px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: white;
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}
+.classroom-empty-secondary:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+}
+.contrast .role-card,
+.contrast .classroom-empty-card,
+.contrast .classroom-empty-icon,
+.contrast .classroom-checker-link,
+.contrast .classroom-empty-secondary,
+.contrast .onboard-role-select select {
+  background: white;
+  color: black;
+  border-color: black;
+}
+.contrast .role-card[aria-pressed="true"] {
+  background: #edf5f1;
+  border-color: #00166f;
+}
+@media (max-width: 480px) {
+  .role-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

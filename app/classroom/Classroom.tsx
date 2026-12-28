@@ -210,7 +210,10 @@ export default function Classroom() {
     <div className="learning-heading">
       <h1>{l("Classroom", "Clase")}</h1>
       <div className="actions">
-        <a href="/workspace">{l("Worksheet checker", "Verificador de hojas de trabajo")}</a>
+        <a className="classroom-checker-link" href="/workspace">
+          {l("Worksheet checker", "Verificador de hojas de trabajo")}{" "}
+          <ArrowRight size={15} aria-hidden="true" />
+        </a>
       </div>
     </div>
     {busy && <p role="status">{l("Please wait…", "Espera un momento…")}</p>}
@@ -248,7 +251,44 @@ export default function Classroom() {
             await openRoom(result.id); setAddingClass(false);
           })}><label>Classroom code<input name="code" required maxLength={18} autoComplete="off" /></label></Form>}
           </section>}
-          {home && !home.rooms.length && <p className="classroom-empty">No classrooms yet. Select Add class to get started.</p>}
+          {home && !home.rooms.length && (
+            <div className="classroom-empty-card">
+              <span className="classroom-empty-icon" aria-hidden="true">
+                {profile.role === "teacher" ? <Users size={24} /> : <BookOpen size={24} />}
+              </span>
+              <h3>
+                {profile.role === "teacher"
+                  ? l("Start your first classroom", "Crea tu primera clase")
+                  : l("Join your first classroom", "Únete a tu primera clase")}
+              </h3>
+              <p>
+                {profile.role === "teacher"
+                  ? l(
+                      "Create a class to generate a join code, assign worksheets, and see where students get stuck.",
+                      "Crea una clase para generar un código de acceso, asignar hojas y ver dónde se atascan tus estudiantes.",
+                    )
+                  : l(
+                      "Enter the join code from your teacher to access assignments, feedback, and progress tracking.",
+                      "Ingresa el código de tu docente para acceder a tareas, comentarios y tu progreso.",
+                    )}
+              </p>
+              <div className="classroom-empty-actions">
+                <button
+                  type="button"
+                  className="primary"
+                  onClick={() => setAddingClass(true)}
+                >
+                  <Plus size={16} aria-hidden="true" />
+                  {profile.role === "teacher"
+                    ? l("Create classroom", "Crear clase")
+                    : l("Join classroom", "Unirse a la clase")}
+                </button>
+                <a className="classroom-empty-secondary" href="/workspace">
+                  {l("Open worksheet checker", "Abrir verificador")}
+                </a>
+              </div>
+            </div>
+          )}
           <ul className="classroom-card-grid">{home?.rooms.map((item, index) => <li key={item.id}>
             <button type="button" className={`classroom-tile classroom-tile--${index % 4}`} disabled={busy}
               onClick={() => void run(() => openRoom(item.id))}>

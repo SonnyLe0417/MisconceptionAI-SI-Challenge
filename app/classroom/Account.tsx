@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { GraduationCap, Users } from "lucide-react";
 import { useLanguage } from "../locale";
 import type { Profile } from "../../lib/profile";
 import { classroomRequest, value, type Run } from "./client";
@@ -89,8 +90,18 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
     reset: l("Set a new password", "Elige una nueva contraseña"),
   }[mode];
   return (
-    <section className="card learning-panel">
-      <h2>{title}</h2>
+    <section className="card learning-panel auth-card">
+      <div className="auth-card-head">
+        <h2>{title}</h2>
+        {(mode === "signin" || mode === "signup") && (
+          <p className="auth-subtitle">
+            {l(
+              "Save your worksheets, track mastery, and unlock guided classroom tools.",
+              "Guarda tus hojas, sigue tu dominio y desbloquea herramientas de clase.",
+            )}
+          </p>
+        )}
+      </div>
       {session.registration && (mode === "signin" || mode === "signup") && (
         <div
           className="auth-mode-tabs"
@@ -155,34 +166,85 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
             {l("Continue with Google", "Continuar con Google")}
           </button>
           <div className="auth-divider" aria-hidden="true">
-            <span>{l("or use email", "o usa tu correo")}</span>
+            <span>{l("OR", "O")}</span>
           </div>
         </>
       )}
       <form key={mode} onSubmit={(event) => { event.preventDefault(); void submit(new FormData(event.currentTarget)); }}>
         <fieldset disabled={busy} className="learning-fields">
-          <label>{l("Email", "Correo electrónico")}<input name="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} /></label>
+          <label>
+            {l("Email", "Correo electrónico")}
+            <input
+              name="email"
+              type="email"
+              autoComplete="email"
+              placeholder={l("name@school.edu", "nombre@escuela.edu")}
+              required
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
+          </label>
           {(mode === "verify" || mode === "reset") && (
-            <label>{l("Email code", "Código de correo")}<input name="code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" required /></label>
+            <label>
+              {l("Email code", "Código de correo")}
+              <input
+                name="code"
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                pattern="[0-9]{6,10}"
+                placeholder="123456"
+                required
+              />
+            </label>
           )}
           {(mode === "signin" || mode === "signup" || mode === "reset") && (
-            <label>{mode === "reset" ? l("New password", "Nueva contraseña") : l("Password", "Contraseña")}<input name="password" type="password" autoComplete={mode === "signin" ? "current-password" : "new-password"} required minLength={mode === "signin" ? 1 : 10} maxLength={72} /></label>
+            <label>
+              {mode === "reset" ? l("New password", "Nueva contraseña") : l("Password", "Contraseña")}
+              <input
+                name="password"
+                type="password"
+                autoComplete={mode === "signin" ? "current-password" : "new-password"}
+                placeholder={mode === "signin" ? "••••••••" : l("At least 10 characters", "Mínimo 10 caracteres")}
+                required
+                minLength={mode === "signin" ? 1 : 10}
+                maxLength={72}
+              />
+            </label>
           )}
-          <button className="primary">{busy ? l("Please wait…", "Espera un momento…") : title}</button>
+          <button className="primary auth-submit">{busy ? l("Please wait…", "Espera un momento…") : title}</button>
         </fieldset>
       </form>
-      <div className="actions mt-4">
-        {mode !== "signin" && <button disabled={busy} onClick={() => setMode("signin")}>{l("Back to sign in", "Volver al inicio de sesión")}</button>}
-        {mode === "signin" && <>
-          <button onClick={() => setMode("recover")} disabled={busy}>{l("Forgot password", "Olvidé mi contraseña")}</button>
-          <button onClick={() => setMode("verify")} disabled={busy}>{l("Enter verification code", "Ingresar código de verificación")}</button>
-        </>}
-        {(mode === "verify" || mode === "reset") && (mode === "reset" || session.registration) &&
-          <button disabled={busy || !email || seconds > 0} onClick={() => void run(async () => {
-            await classroomRequest(mode === "verify" ? "resend" : "recover", { email });
-            setSeconds(60);
-            codeNotice(l("Check your email for a new code.", "Busca el nuevo código en tu correo."));
-          })}>{seconds ? l(`Resend in ${seconds}s`, `Reenviar en ${seconds} s`) : l("Resend code", "Reenviar código")}</button>}
+      <div className="auth-footer-links">
+        {mode !== "signin" && (
+          <button type="button" disabled={busy} onClick={() => setMode("signin")}>
+            {l("Back to sign in", "Volver al inicio de sesión")}
+          </button>
+        )}
+        {mode === "signin" && (
+          <>
+            <button type="button" onClick={() => setMode("recover")} disabled={busy}>
+              {l("Forgot password", "Olvidé mi contraseña")}
+            </button>
+            <button type="button" onClick={() => setMode("verify")} disabled={busy}>
+              {l("Enter verification code", "Ingresar código de verificación")}
+            </button>
+          </>
+        )}
+        {(mode === "verify" || mode === "reset") && (mode === "reset" || session.registration) && (
+          <button
+            type="button"
+            disabled={busy || !email || seconds > 0}
+            onClick={() =>
+              void run(async () => {
+                await classroomRequest(mode === "verify" ? "resend" : "recover", { email });
+                setSeconds(60);
+                codeNotice(l("Check your email for a new code.", "Busca el nuevo código en tu correo."));
+              })
+            }
+          >
+            {seconds ? l(`Resend in ${seconds}s`, `Reenviar en ${seconds} s`) : l("Resend code", "Reenviar código")}
+          </button>
+        )}
       </div>
     </section>
   );
@@ -190,23 +252,94 @@ export function AccountForm({ session, busy, run, refresh, notice, initialMode =
 
 export function Onboard({ busy, run, refresh }: { busy: boolean; run: Run; refresh: () => Promise<void> }) {
   const { l } = useLanguage();
-  return <section className="card learning-panel">
-    <h2>{l("Choose your account role", "Elige tu rol")}</h2>
-    <form onSubmit={(event) => {
-      event.preventDefault();
-      const fields = new FormData(event.currentTarget);
-      void run(async () => {
-        await classroomRequest("onboard", { role: value(fields, "role"), name: value(fields, "name") });
-        await refresh();
-      });
-    }}>
-      <fieldset disabled={busy} className="learning-fields">
-        <label>{l("Display name", "Nombre visible")}<input name="name" required maxLength={80} autoComplete="nickname" /></label>
-        <label>{l("Account role", "Rol de la cuenta")}<select name="role" required defaultValue=""><option value="" disabled>{l("Choose a role", "Elige un rol")}</option><option value="teacher">{l("Teacher", "Docente")}</option><option value="student">{l("Student", "Estudiante")}</option></select></label>
-        <button className="primary">{l("Continue", "Continuar")}</button>
-      </fieldset>
-    </form>
-  </section>;
+  const [role, setRole] = useState<"" | "student" | "teacher">("");
+  return (
+    <section className="card learning-panel auth-card onboard-card">
+      <div className="auth-card-head">
+        <h2>{l("Choose your account role", "Elige tu rol")}</h2>
+        <p className="auth-subtitle">
+          {l(
+            "Tell us how you’ll use MisconceptionAI so we can tailor your workspace.",
+            "Cuéntanos cómo usarás MisconceptionAI para adaptar tu espacio.",
+          )}
+        </p>
+      </div>
+      <div className="role-card-grid" role="group" aria-label={l("Select role", "Seleccionar rol")}>
+        <button
+          type="button"
+          className="role-card"
+          aria-pressed={role === "student"}
+          disabled={busy}
+          onClick={() => setRole("student")}
+        >
+          <span className="role-card-icon" aria-hidden="true">
+            <GraduationCap size={20} />
+          </span>
+          <strong>{l("Student", "Estudiante")}</strong>
+          <small>
+            {l("Solve problems & save private worksheets", "Resuelve problemas y guarda hojas privadas")}
+          </small>
+        </button>
+        <button
+          type="button"
+          className="role-card"
+          aria-pressed={role === "teacher"}
+          disabled={busy}
+          onClick={() => setRole("teacher")}
+        >
+          <span className="role-card-icon" aria-hidden="true">
+            <Users size={20} />
+          </span>
+          <strong>{l("Teacher", "Docente")}</strong>
+          <small>
+            {l("Create classes & spot student misconceptions", "Crea clases y detecta errores conceptuales")}
+          </small>
+        </button>
+      </div>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          const fields = new FormData(event.currentTarget);
+          void run(async () => {
+            await classroomRequest("onboard", {
+              role: value(fields, "role"),
+              name: value(fields, "name"),
+            });
+            await refresh();
+          });
+        }}
+      >
+        <fieldset disabled={busy} className="learning-fields">
+          <label>
+            {l("Display name", "Nombre visible")}
+            <input
+              name="name"
+              required
+              maxLength={80}
+              autoComplete="nickname"
+              placeholder={l("e.g. Alex Rivera", "ej. Alex Rivera")}
+            />
+          </label>
+          <label className="onboard-role-select">
+            {l("Account role", "Rol de la cuenta")}
+            <select
+              name="role"
+              required
+              value={role}
+              onChange={(event) => setRole(event.target.value as "" | "student" | "teacher")}
+            >
+              <option value="" disabled>
+                {l("Choose a role", "Elige un rol")}
+              </option>
+              <option value="teacher">{l("Teacher", "Docente")}</option>
+              <option value="student">{l("Student", "Estudiante")}</option>
+            </select>
+          </label>
+          <button className="primary auth-submit">{l("Continue", "Continuar")}</button>
+        </fieldset>
+      </form>
+    </section>
+  );
 }
 
 export function AccountSettings({ profile, busy, run, refresh, notice }: {
