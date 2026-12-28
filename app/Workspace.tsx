@@ -8,6 +8,7 @@ import { useState, useRef, useEffect, useLayoutEffect, useMemo } from "react";
 import {
   Upload,
   Camera,
+  Copy,
   ArrowRight,
   LockKeyhole,
   Lightbulb,
@@ -18,6 +19,8 @@ import {
   PencilLine,
   RotateCw,
   ScanLine,
+  ShieldCheck,
+  Sparkles,
   ListChecks,
   Type,
   X,
@@ -82,6 +85,16 @@ const UNIVERSAL_SAMPLES = [
     topicEn: "Derivatives",
     topicEs: "Derivadas",
     lines: ["f(x) = 3x^2 + 2x - 5", "f'(x) = 3x + 2"],
+  },
+  {
+    en: "Geometry",
+    es: "Geometría",
+    topicEn: "Pythagorean Theorem",
+    topicEs: "Teorema de Pitágoras",
+    lines: [
+      "Right triangle with legs a = 3 and b = 4. Find hypotenuse c.",
+      "c = 3 + 4 = 7",
+    ],
   },
 ];
 
@@ -184,7 +197,13 @@ export default function Workspace() {
   const [round, setRound] = useState<PracticeRound>();
   const guestMastery = useRef(new Map<number, number>());
   const copyPending = useRef(false);
+  const [notesCopied, setNotesCopied] = useState<"idle" | "copied" | "failed">("idle");
+  const notesCopyTimer = useRef<number | null>(null);
   const busy = preparing || checking;
+  const hasAnyStepText = work.some((line) => line.trim().length > 0);
+  const willUseUniversal = Boolean(
+    canTutor && !judge && !prepared && hasAnyStepText && looksOutsideExactMath(work),
+  );
   const worksheet = useMemo<Problem>(() => ({
     label: "", kind: "single", lines: work.map(math => ({ math, unreadable: false })),
   }), [work]);
@@ -195,7 +214,37 @@ export default function Workspace() {
   const persistentPractice = !judge && sample < 0 && session?.profile?.role === "student" && !session.profile.deleting;
   const practiceKey = mistake && JSON.stringify(work.slice(0, mistake.index + 1).map(line => previewMath(line) ?? line.trim()));
 
-  useEffect(() => () => practiceRequest.current?.abort(), []);
+  useEffect(() => () => {
+    practiceRequest.current?.abort();
+    if (notesCopyTimer.current !== null) window.clearTimeout(notesCopyTimer.current);
+  }, []);
+
+  async function copyExactNotes() {
+    if (!result || result.index < 0) return;
+    const label =
+      inferredSkill === undefined
+        ? l("Cause uncertain", "Causa incierta")
+        : tr(skills[inferredSkill][0]);
+    const text = [
+      `MisconceptionAI — ${label}`,
+      "",
+      l("Steps:", "Pasos:"),
+      ...work.map((line, i) => `${i + 1}. ${line}`),
+      "",
+      `${l("First mistake:", "Primer error:")} ${l("Step", "Paso")} ${result.index + 1}`,
+      ...(fixed && fix.trim()
+        ? [`${l("Verified correction:", "Corrección verificada:")} ${fix}`]
+        : []),
+    ].join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+      setNotesCopied("copied");
+    } catch {
+      setNotesCopied("failed");
+    }
+    if (notesCopyTimer.current !== null) window.clearTimeout(notesCopyTimer.current);
+    notesCopyTimer.current = window.setTimeout(() => setNotesCopied("idle"), 2500);
+  }
 
   function invalidateReview() {
     setGuess(undefined);
@@ -1084,6 +1133,16 @@ export default function Workspace() {
                             activeStepRef.current = i;
                           }}
                           onPaste={(event) => pasteSteps(event, i)}
+                          onKeyDown={(event) => {
+                            if (
+                              (event.metaKey || event.ctrlKey) &&
+                              event.key === "Enter" &&
+                              !event.nativeEvent.isComposing
+                            ) {
+                              event.preventDefault();
+                              checkSteps();
+                            }
+                          }}
                           maxLength={1200}
                           placeholder={l("Step or problem ", "Paso o problema ") + (i + 1)}
                           onChange={(e) =>
@@ -1105,6 +1164,15 @@ export default function Workspace() {
                           }}
                           onPaste={(event) => pasteSteps(event, i)}
                           onKeyDown={(event) => {
+                            if (
+                              (event.metaKey || event.ctrlKey) &&
+                              event.key === "Enter" &&
+                              !event.nativeEvent.isComposing
+                            ) {
+                              event.preventDefault();
+                              checkSteps();
+                              return;
+                            }
                             if (
                               event.key !== "Enter" ||
                               event.nativeEvent.isComposing
@@ -1162,6 +1230,31 @@ export default function Workspace() {
               {!result && !universalResult && (
                 <>
                   <MathKeypad disabled={busy} onInsert={insertIntoStep} />
+                  {!judge && hasAnyStepText && (
+                    <p
+                      className={`checker-mode ${
+                        willUseUniversal ? "checker-mode--universal" : "checker-mode--exact"
+                      }`}
+                    >
+                      {willUseUniversal ? (
+                        <>
+                          <Sparkles aria-hidden="true" />
+                          {l(
+                            "Universal AI review · Any math topic",
+                            "Revisión universal con IA · Cualquier tema",
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          <ShieldCheck aria-hidden="true" />
+                          {l(
+                            "Exact symbolic verification · Zero hallucination",
+                            "Verificación simbólica exacta · Sin alucinaciones",
+                          )}
+                        </>
+                      )}
+                    </p>
+                  )}
                   <div className="actions">
                     <button
                       disabled={busy || work.length >= 20}
@@ -1211,6 +1304,10 @@ export default function Workspace() {
           </div>
           {result && idx >= 0 && (
             <section className="card mt-5" aria-labelledby="step-feedback">
+              <span className="verify-badge">
+                <ShieldCheck aria-hidden="true" />
+                {l("Exact symbolic check", "Verificación simbólica exacta")}
+              </span>
               <h2 id="step-feedback" ref={feedbackHeading} tabIndex={-1} className="worksheet-feedback-heading">
                 {l(`Step ${idx + 1} feedback`, `Comentarios del paso ${idx + 1}`)}
               </h2>
@@ -1247,9 +1344,21 @@ export default function Workspace() {
                 </button>}
                 {judge ? <a className="primary mt-3" href="/teacher?judge=1">
                   {l("See the teacher view", "Ver la vista docente")} <ArrowRight />
-                </a> : <button type="button" className="mt-3" disabled={busy} onClick={resume}>
-                  {l("Continue with my correction", "Continuar con mi corrección")}
-                </button>}
+                </a> : (
+                  <div className="actions mt-3">
+                    <button type="button" disabled={busy} onClick={resume}>
+                      {l("Continue with my correction", "Continuar con mi corrección")}
+                    </button>
+                    <button type="button" onClick={() => void copyExactNotes()}>
+                      {notesCopied === "copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+                      {notesCopied === "copied"
+                        ? l("Copied!", "¡Copiado!")
+                        : notesCopied === "failed"
+                          ? l("Copy unavailable", "Copia no disponible")
+                          : l("Copy study notes", "Copiar apuntes")}
+                    </button>
+                  </div>
+                )}
               </div>
               ) : (
                 <div className="feedback-columns">

@@ -510,3 +510,88 @@
   color: black;
   border-color: black;
 }
+.inline-math {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.9em;
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: var(--raised);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.inline-katex {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 0 3px;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.inline-katex .formula {
+  display: inline;
+  font-size: 0.96em;
+}
+.universal-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.universal-starter-chip {
+  min-height: 34px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid var(--line-strong);
+  background: var(--ground);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 600;
+}
+.universal-starter-chip:hover:not(:disabled) {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--raised);
+}
+.checker-mode,
+.verify-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  padding: 5px 11px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid var(--line-strong);
+}
+.checker-mode {
+  margin-top: 12px;
+}
+.verify-badge {
+  margin-bottom: 10px;
+  background: #e6f4ee;
+  border-color: #2b624a;
+  color: #1f4d39;
+}
+.checker-mode svg,
+.verify-badge svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+}
+.checker-mode--exact {
+  background: #e6f4ee;
+  border-color: #2b624a;
+  color: #1f4d39;
+}
+.checker-mode--universal {
+  background: #eef2fb;
+  border-color: #3f5794;
+  color: #293c6e;
+}
+.contrast .inline-math,
+.contrast .universal-starter-chip,
+.contrast .checker-mode,
+.contrast .verify-badge {
+  background: white;
+  color: black;
+  border-color: black;
+}

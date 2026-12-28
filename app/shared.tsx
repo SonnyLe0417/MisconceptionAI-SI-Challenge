@@ -42,7 +42,7 @@ type Responses = {
   "tutor-followup": z.infer<typeof universalFollowUp>;
   "verify-step": { valid: boolean };
   "teacher/analytics": Awaited<ReturnType<typeof analytics>>;
-  "teacher/warmup": { items: { latex: string; question: string }[] };
+  "teacher/warmup": { items: { latex: string; question: string; skillName?: string }[] };
 };
 export const Room = createContext({
   code: "DEMO",

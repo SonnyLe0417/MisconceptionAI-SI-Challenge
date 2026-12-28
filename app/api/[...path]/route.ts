@@ -254,6 +254,7 @@ export async function POST(req: Request) {
           items: rank.slice(0, 2).map(({ skill }) => ({
             latex: problem(skill, 0.55, Math.floor(Math.random() * 100))[0],
             question: skills[skill][1],
+            skillName: skills[skill][0],
           })),
         });
       }

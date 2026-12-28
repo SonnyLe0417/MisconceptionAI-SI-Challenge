@@ -1820,6 +1820,52 @@ button.pathLine[aria-pressed="true"] {
 .comparisonNotes p {
   margin: 12px 0;
 }
+.architecture-compare h2 {
+  margin-bottom: 14px;
+}
+.architecture-compare .tableScroll {
+  margin-bottom: 0;
+}
+.architecture-compare table {
+  min-width: 600px;
+}
+.architecture-compare th.arch-highlight {
+  background: #e6f4ee;
+  color: #1f4d39;
+}
+.architecture-compare td.arch-highlight {
+  background: #f4fbf7;
+  color: #1f4d39;
+  font-weight: 500;
+}
+.contrast .architecture-compare :is(th, td).arch-highlight {
+  background: white;
+  color: black;
+  border-inline-start: 2px solid black;
+}
+.warmup-skill {
+  display: inline-flex;
+  align-items: center;
+  margin-bottom: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--raised);
+  border: 1px solid var(--line-strong);
+  color: var(--blue);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.warmup-cue {
+  display: block;
+  margin-top: 8px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.contrast .warmup-skill {
+  background: white;
+  color: black;
+  border-color: black;
+}
 .compare .actions {
   flex-wrap: wrap;
 }

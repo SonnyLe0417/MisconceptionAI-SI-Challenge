@@ -111,6 +111,10 @@ export const responses = {
     trend: z.array(z.object({ day: line }).catchall(z.number().nullable())).max(14),
   }),
   "teacher/warmup": z.object({
-    items: z.array(z.object({ latex: line, question: line })).max(2),
+    items: z
+      .array(
+        z.object({ latex: line, question: line, skillName: line.optional() }),
+      )
+      .max(2),
   }),
 };

@@ -559,7 +559,51 @@ body:has(.landing-main), .site-header--home {
   color: white;
   border-color: #00166f;
 }
+.landing-pillars {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 20px;
+  padding-block: 0 48px;
+}
+.landing-pillars article {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+  padding: 22px;
+  border: 1px solid var(--line-strong);
+  border-radius: 14px;
+  background: var(--sheet);
+}
+.landing-pillars svg {
+  width: 22px;
+  height: 22px;
+  color: var(--blue);
+}
+.landing-pillars h2 {
+  font-family: var(--display-font);
+  font-weight: 400;
+  font-size: 24px;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+.landing-pillars p {
+  font-size: 14.5px;
+  line-height: 1.55;
+  color: var(--muted);
+}
+.contrast .landing-pillars article {
+  background: white;
+  border-color: black;
+}
+.contrast .landing-pillars p {
+  color: black;
+}
 @media (max-width: 760px) {
+  .landing-pillars {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding-block: 0 32px;
+  }
   .landing-example-head {
     flex-direction: column;
     align-items: flex-start;

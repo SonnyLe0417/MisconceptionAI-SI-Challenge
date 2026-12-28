@@ -64,7 +64,7 @@ function plain(s: string) {
 export function Warmup({
   items,
 }: {
-  items: { latex: string; question: string }[];
+  items: { latex: string; question: string; skillName?: string }[];
 }) {
   const { l } = useLanguage();
   const [project, set] = useState(false),
@@ -95,8 +95,17 @@ export function Warmup({
       <h2>{l("5-minute warm-up", "Actividad de cinco minutos")}</h2>
       {items.map((item, i) => (
         <article key={`${i}-${item.latex}`}>
+          {item.skillName && (
+            <small className="warmup-skill">{item.skillName}</small>
+          )}
           <MathLine s={item.latex} />
           <p>{item.question}</p>
+          <small className="warmup-cue">
+            {l(
+              "Discussion cue: Ask where a student might slip before solving.",
+              "Guía de debate: Pregunta dónde podría ocurrir un error antes de resolver.",
+            )}
+          </small>
         </article>
       ))}
       {!!items.length && (

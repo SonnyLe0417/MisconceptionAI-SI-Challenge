@@ -24,6 +24,7 @@ import {
   provider,
 } from "../lib/provider";
 import { universalAnalysis } from "../lib/responses";
+import { tokenizeRichText } from "../lib/rich-text";
 
 function withEnv(vars: Record<string, string | undefined>, fn: () => void | Promise<void>) {
   const prev = Object.fromEntries(Object.keys(vars).map((k) => [k, process.env[k]]));
@@ -388,4 +389,24 @@ test("aiApiKey falls back to OPENAI_API_KEY when AI_API_KEY is unset", () => {
       assert.equal(aiApiKey(), "openai-env-key-2");
     },
   );
+});
+
+test("tokenizeRichText safely parses inline math, bold spans, unmatched tokens, and inert HTML", () => {
+  assert.deepEqual(tokenizeRichText(""), []);
+  assert.deepEqual(
+    tokenizeRichText("Check `2x + 3 = 14` and **distribution** <script>alert(1)</script>"),
+    [
+      { kind: "text", value: "Check " },
+      { kind: "code", value: "2x + 3 = 14" },
+      { kind: "text", value: " and " },
+      { kind: "bold", value: "distribution" },
+      { kind: "text", value: " <script>alert(1)</script>" },
+    ],
+  );
+  assert.deepEqual(tokenizeRichText("unclosed `tick and **bold"), [
+    { kind: "text", value: "unclosed `tick and **bold" },
+  ]);
+  assert.deepEqual(tokenizeRichText("empty `` and **** stay text"), [
+    { kind: "text", value: "empty `` and **** stay text" },
+  ]);
 });

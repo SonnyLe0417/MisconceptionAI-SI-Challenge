@@ -1,8 +1,9 @@
 "use client";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   AlertCircle,
   Check,
+  Copy,
   HelpCircle,
   Lightbulb,
   MessageSquare,
@@ -10,8 +11,11 @@ import {
   Sparkles,
 } from "lucide-react";
 import type { z } from "zod";
+import { previewMath } from "../lib/expression";
+import { tokenizeRichText } from "../lib/rich-text";
 import type { universalAnalysis, universalFollowUp } from "../lib/responses";
 import { useLanguage } from "./locale";
+import { MathLine } from "./shared";
 
 type Analysis = z.infer<typeof universalAnalysis>;
 type FollowUp = z.infer<typeof universalFollowUp>;
@@ -21,6 +25,42 @@ export type TutorMessage = {
   status?: FollowUp["status"];
   nextQuestion?: string;
 };
+
+function safePreview(value: string): string | undefined {
+  if (value.length > 80) return undefined;
+  try {
+    return previewMath(value) ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function RichText({ text }: { text: string }) {
+  const segments = tokenizeRichText(text);
+  return (
+    <>
+      {segments.map((seg, i) => {
+        if (seg.kind === "code") {
+          const preview = safePreview(seg.value);
+          if (preview) {
+            return (
+              <span key={i} className="inline-katex">
+                <MathLine s={preview} />
+              </span>
+            );
+          }
+          return (
+            <code key={i} className="inline-math">
+              {seg.value}
+            </code>
+          );
+        }
+        if (seg.kind === "bold") return <strong key={i}>{seg.value}</strong>;
+        return <span key={i}>{seg.value}</span>;
+      })}
+    </>
+  );
+}
 
 export function UniversalFeedback({
   analysis,
@@ -43,6 +83,63 @@ export function UniversalFeedback({
   const [hintLevel, setHintLevel] = useState(0);
   const [question, setQuestion] = useState("");
   const [openHints, setOpenHints] = useState<Set<number>>(() => new Set());
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">("idle");
+  const copyTimer = useRef<number | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+  }, []);
+
+  async function copyStudyNotes() {
+    const lines = [
+      `MisconceptionAI — ${analysis.topic}`,
+      "",
+      l("Summary:", "Resumen:"),
+      analysis.summary,
+      "",
+      l("Submitted work:", "Trabajo enviado:"),
+      ...work.map((line, i) => `${i + 1}. ${line}`),
+    ];
+    if (analysis.findings.length) {
+      lines.push("", l("Key findings:", "Hallazgos clave:"));
+      for (const finding of analysis.findings) {
+        lines.push(`- ${finding.label}: ${finding.explanation}`);
+      }
+    }
+    lines.push("", l("Guiding question:", "Pregunta guía:"), analysis.guidingQuestion);
+    try {
+      await navigator.clipboard.writeText(lines.join("\n"));
+      setCopyState("copied");
+    } catch {
+      setCopyState("failed");
+    }
+    if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
+    copyTimer.current = window.setTimeout(() => setCopyState("idle"), 2500);
+  }
+
+  const starterPrompts = [
+    {
+      label: l("Explain why", "Explica por qué"),
+      message: l(
+        "Can you explain why the main issue here breaks the math?",
+        "¿Puedes explicar por qué el error principal rompe las matemáticas?",
+      ),
+    },
+    {
+      label: l("Give me the first step", "Dame el primer paso"),
+      message: l(
+        "What is just the first step to fix or start this, without giving away the final answer?",
+        "¿Cuál es solo el primer paso para corregirlo o empezarlo, sin dar la respuesta final?",
+      ),
+    },
+    {
+      label: l("Show a similar example", "Muestra un ejemplo similar"),
+      message: l(
+        "Can you walk through a short similar example with different numbers?",
+        "¿Puedes mostrar un ejemplo breve similar con otros números?",
+      ),
+    },
+  ];
 
   const statusMeta = {
     correct: {
@@ -104,7 +201,9 @@ export function UniversalFeedback({
         <h2 id="universal-feedback-heading" tabIndex={-1}>
           {l("AI math review", "Revisión matemática con IA")}
         </h2>
-        <p className="universal-summary">{analysis.summary}</p>
+        <p className="universal-summary">
+          <RichText text={analysis.summary} />
+        </p>
       </div>
 
       {analysis.findings.length > 0 && (
@@ -128,7 +227,9 @@ export function UniversalFeedback({
                     </span>
                   )}
                 </div>
-                <p>{finding.explanation}</p>
+                <p>
+                  <RichText text={finding.explanation} />
+                </p>
                 {finding.hint && (
                   <div className="universal-finding-hint">
                     <button
@@ -142,7 +243,11 @@ export function UniversalFeedback({
                         ? l("Hide hint", "Ocultar pista")
                         : l("Show hint", "Ver pista")}
                     </button>
-                    {hintOpen && <p className="hint-line mt-2">{finding.hint}</p>}
+                    {hintOpen && (
+                      <p className="hint-line mt-2">
+                        <RichText text={finding.hint} />
+                      </p>
+                    )}
                   </div>
                 )}
               </article>
@@ -152,7 +257,9 @@ export function UniversalFeedback({
       )}
 
       <div className="universal-coach">
-        <h3 className="feedback-question">{analysis.guidingQuestion}</h3>
+        <h3 className="feedback-question">
+          <RichText text={analysis.guidingQuestion} />
+        </h3>
         {analysis.hints.slice(0, hintLevel).map((h, i) => (
           <p className="hint-line" key={i}>
             {[
@@ -160,7 +267,7 @@ export function UniversalFeedback({
               l("Strategy", "Estrategia"),
               l("Next move", "Siguiente paso"),
             ][i] ?? l("Hint", "Pista")}{" "}
-            · {h}
+            · <RichText text={h} />
           </p>
         ))}
         <div className="actions">
@@ -174,13 +281,23 @@ export function UniversalFeedback({
           <button type="button" disabled={busy} onClick={onEdit}>
             {l("Edit work", "Editar trabajo")}
           </button>
+          <button type="button" onClick={() => void copyStudyNotes()}>
+            {copyState === "copied" ? <Check aria-hidden="true" /> : <Copy aria-hidden="true" />}
+            {copyState === "copied"
+              ? l("Copied!", "¡Copiado!")
+              : copyState === "failed"
+                ? l("Copy unavailable", "Copia no disponible")
+                : l("Copy study notes", "Copiar apuntes")}
+          </button>
         </div>
       </div>
 
       {analysis.relatedPractice && (
         <div className="universal-practice">
           <strong>{l("Try a similar problem", "Prueba un problema similar")}</strong>
-          <p>{analysis.relatedPractice}</p>
+          <p>
+            <RichText text={analysis.relatedPractice} />
+          </p>
         </div>
       )}
 
@@ -203,14 +320,31 @@ export function UniversalFeedback({
                     ? l("You", "Tú")
                     : l("AI coach", "Tutor IA")}
                 </small>
-                <p>{turn.text}</p>
+                <p>
+                  <RichText text={turn.text} />
+                </p>
                 {turn.nextQuestion && (
-                  <p className="universal-next-q">{turn.nextQuestion}</p>
+                  <p className="universal-next-q">
+                    <RichText text={turn.nextQuestion} />
+                  </p>
                 )}
               </div>
             ))}
           </div>
         )}
+        <div className="universal-starters" role="group" aria-label={l("Quick follow-up prompts", "Preguntas rápidas")}>
+          {starterPrompts.map((starter) => (
+            <button
+              key={starter.label}
+              type="button"
+              className="universal-starter-chip"
+              disabled={busy}
+              onClick={() => onAsk(starter.message, () => {})}
+            >
+              {starter.label}
+            </button>
+          ))}
+        </div>
         <form className="universal-followup-form" onSubmit={submitFollowUp}>
           <input
             aria-label={l("Follow-up question or revised step", "Pregunta o paso corregido")}
@@ -229,12 +363,26 @@ export function UniversalFeedback({
 
       <div className="workspace-status">{notice}</div>
 
-      <small className="universal-note">
-        {l(
-          "Universal AI mode handles any math topic — verify key numbers and steps carefully.",
-          "El modo universal con IA cubre cualquier tema matemático; verifica los cálculos clave.",
-        )}
-      </small>
+      <details className="explain">
+        <summary>
+          {l("How AI Reviewed This", "Cómo la IA revisó esto")}
+        </summary>
+        <p>
+          {l(
+            "Universal AI review · Any math topic. This work went outside single-variable exact symbolic checks, so an AI model reviewed your reasoning and generated Socratic hints. Always verify key arithmetic and formulas.",
+            "Revisión universal con IA · Cualquier tema matemático. Este trabajo quedó fuera de las comprobaciones simbólicas exactas de una variable, por lo que un modelo de IA revisó tu razonamiento y generó pistas socráticas. Verifica siempre los cálculos y fórmulas clave.",
+          )}
+        </p>
+        <p>
+          {l(
+            "Guest work is not stored in a database or used to train AI models.",
+            "El trabajo de invitados no se guarda en una base de datos ni se usa para entrenar modelos de IA.",
+          )}
+        </p>
+        <a href="/impact#evidence">
+          {l("See how the checker is evaluated →", "Ver cómo se evalúa el verificador →")}
+        </a>
+      </details>
     </section>
   );
 }

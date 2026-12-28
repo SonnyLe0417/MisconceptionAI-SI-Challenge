@@ -23,7 +23,7 @@ export default function Teacher() {
   const { l, es, tr } = useLanguage();
   const { code, judge, run, busy, notice, ready } = useApi(),
     [data, set] = useState<Awaited<ReturnType<typeof analytics>>>(),
-    [items, show] = useState<{ latex: string; question: string }[]>([]);
+    [items, show] = useState<{ latex: string; question: string; skillName?: string }[]>([]);
   useEffect(() => {
     if (!ready) return;
     set(undefined);
@@ -244,6 +244,7 @@ export default function Teacher() {
                 ...item,
                 latex: localMath(item.latex, es),
                 question: tr(item.question),
+                skillName: item.skillName ? tr(item.skillName) : undefined,
               }))}
             />
             <button

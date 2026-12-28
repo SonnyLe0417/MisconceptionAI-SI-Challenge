@@ -16,31 +16,31 @@ export default function Impact({children}: {children: ReactNode}) {
   const { l } = useLanguage();
   const pipeline = [
     [
-      l("Handwriting OCR", "Reconocimiento óptico"),
+      l("Photo OCR & transcription", "OCR y transcripción"),
       l(
-        "Review the extracted math line by line. Demo samples use prepared transcriptions.",
-        "Revisa cada línea. Las muestras de la demo usan transcripciones preparadas.",
+        "Upload, drop, paste, or sketch math; review every line or word problem before checking. Demo samples use prepared transcriptions.",
+        "Sube, arrastra, pega o dibuja ejercicios; revisa cada línea o problema antes de comprobar. Las muestras usan transcripciones preparadas.",
       ),
     ],
     [
-      l("Step verification", "Verificación de pasos"),
+      l("Neuro-symbolic verification", "Verificación neuro-simbólica"),
       l(
-        "Compare steps in order. Stop at the first change that breaks the math.",
-        "Compara los pasos en orden y detente en el primer error.",
+        "Exact rational and affine math verifies arithmetic and one-variable equations with zero hallucination; word problems and advanced topics route to Universal AI review with clear badges.",
+        "El motor racional y afín exacto verifica aritmética y ecuaciones de una variable sin alucinaciones; los problemas verbales y temas avanzados pasan a IA universal con etiquetas claras.",
       ),
     ],
     [
-      l("Misconception classifier", "Clasificación del error"),
+      l("Misconception coaching & deferral", "Orientación y abstención"),
       l(
-        "Rules check for a specific operation. A small learned model can compare ambiguous changes with examples, but a similarity score alone never assigns a worksheet skill.",
-        "Las reglas buscan una operación específica. Un modelo compara cambios ambiguos con ejemplos. La semejanza por sí sola no asigna una habilidad.",
+        "Pattern rules plus a 136-pair nearest-centroid model diagnose core errors and defer when uncertain; Universal AI provides per-item Socratic coaching and follow-up Q&A.",
+        "Reglas matemáticas y un modelo de centroides de 136 pares diagnostican errores base y se abstienen ante la duda; la IA universal ofrece pistas socráticas por ítem y seguimiento.",
       ),
     ],
     [
-      l("Adaptive practice", "Práctica adaptativa"),
+      l("Correction & adaptive practice", "Corrección y práctica"),
       l(
-        "After a correction, the first scoreable try on each new problem updates a skill estimate. Retries are for learning and do not inflate the estimate.",
-        "Tras corregir, el primer intento evaluable de cada problema actualiza una estimación. Los reintentos ayudan a practicar sin inflar el resultado.",
+        "Students revise their own work and try fresh problems with Bayesian estimates that update on the first scoreable attempt without punishing retries.",
+        "Los estudiantes corrigen su trabajo y prueban problemas nuevos con estimaciones bayesianas que se actualizan solo en el primer intento evaluable.",
       ),
     ],
   ];
@@ -123,6 +123,73 @@ export default function Impact({children}: {children: ReactNode}) {
           );
         })}
       </ol>
+      <section className="card comparisonNotes architecture-compare">
+        <h2>
+          {l(
+            "Why hybrid neuro-symbolic AI?",
+            "¿Por qué IA híbrida neuro-simbólica?",
+          )}
+        </h2>
+        <div className="tableScroll" tabIndex={0}>
+          <table>
+            <thead>
+              <tr>
+                <th>{l("Capability", "Capacidad")}</th>
+                <th>{l("Answer-only grader", "Corrector de respuesta")}</th>
+                <th>{l("General LLM chat", "Chat de IA general")}</th>
+                <th className="arch-highlight">MisconceptionAI</th>
+              </tr>
+            </thead>
+            <tbody>
+              {[
+                [
+                  l("First-step localization", "Localiza el primer error"),
+                  l("No — marks final answer only", "No: solo califica el final"),
+                  l("Inconsistent", "Inconsistente"),
+                  l("Yes — isolates first invalid step", "Sí: aísla el primer paso inválido"),
+                ],
+                [
+                  l("Zero-hallucination core algebra", "Álgebra base sin alucinaciones"),
+                  l("Partial (final value)", "Parcial (valor final)"),
+                  l("No — can miscalculate", "No: puede equivocarse"),
+                  l("Yes — exact rational & affine math", "Sí: matemática racional y afín exacta"),
+                ],
+                [
+                  l("Any math topic & word problems", "Cualquier tema y problemas verbales"),
+                  l("No — fixed templates", "No: plantillas fijas"),
+                  l("Yes", "Sí"),
+                  l("Yes — Universal AI mode + OCR", "Sí: modo IA universal + OCR"),
+                ],
+                [
+                  l("Socratic anti-cheating guardrails", "Pistas socráticas sin regalar respuesta"),
+                  l("No", "No"),
+                  l("Often dumps answers", "Suele dar la respuesta"),
+                  l("Allowlisted hints + coaching prompts", "Pistas filtradas y preguntas guía"),
+                ],
+                [
+                  l("Honest uncertainty deferral", "Abstención honesta ante duda"),
+                  l("No", "No"),
+                  l("Rarely defers", "Rara vez duda"),
+                  l("Yes — explicit general prompt", "Sí: pregunta general explícita"),
+                ],
+                [
+                  l("Privacy & transparency", "Privacidad y transparencia"),
+                  l("Varies", "Varía"),
+                  l("Often opaque", "Suele ser opaco"),
+                  l("No guest storage + mode badges", "Sin guardado de invitados + etiquetas"),
+                ],
+              ].map(([cap, grader, llm, ours]) => (
+                <tr key={cap}>
+                  <td><strong>{cap}</strong></td>
+                  <td>{grader}</td>
+                  <td>{llm}</td>
+                  <td className="arch-highlight">{ours}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
       <section className="card comparisonNotes">
         <h2>
           {l(
@@ -211,8 +278,8 @@ export default function Impact({children}: {children: ReactNode}) {
         <b>{l("Methods & credits", "Métodos y créditos")}</b>
         <p>
           {l(
-            "Built with coding assistance from OpenAI Codex. The demo uses synthetic data, a nearest-centroid classifier and Bayesian knowledge tracing. No external language model is needed for the guided tour.",
-            "Creado con ayuda de OpenAI Codex. La demo usa datos sintéticos, un clasificador de centroides y seguimiento bayesiano. El recorrido no requiere un modelo de lenguaje externo.",
+            "Hybrid neuro-symbolic architecture: deterministic rational/affine checker, a 136-pair nearest-centroid classifier, Bayesian knowledge tracing, and optional Gemini/OpenAI vision OCR and Universal AI tutoring. No external model is needed for the guided demo, and no classroom learning gains are claimed.",
+            "Arquitectura híbrida neuro-simbólica: verificador racional y afín determinista, clasificador de centroides de 136 pares, seguimiento bayesiano y OCR/tutoría universal opcional con Gemini u OpenAI. El recorrido guiado no requiere un modelo externo y no se afirman mejoras de aprendizaje en el aula.",
           )}
         </p>
         <a href="https://orise.orau.gov/si-challenge/complete-the-challenge/requirements.html">

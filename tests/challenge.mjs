@@ -65,10 +65,10 @@ try {
   await p.getByText("Run tests again").click();
   await p.getByText(/Run 2/).waitFor();
   await p.locator("#evidence summary").click();
-  assert.equal(await p.locator("tbody tr").count(), 30);
+  assert.equal(await p.locator("#evidence tbody tr").count(), 30);
   const deferred = Number((await p.locator("#evidence .modelNote").innerText()).match(/deferred on (\d+)/)?.[1]);
   assert.ok(Number.isInteger(deferred));
-  assert.equal(await p.locator("tr.review").count(), deferred);
+  assert.equal(await p.locator("#evidence tr.review").count(), deferred);
   const panel=p.locator("#validation");
   await panel.getByRole("button",{name:/Stopped earlier/}).click();
   await panel.getByText(/opening equality is already false/).waitFor();

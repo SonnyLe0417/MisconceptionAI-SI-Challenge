@@ -34,19 +34,23 @@ Open <http://localhost:3000>. Choose **Try the worksheet checker** to enter your
 
 Topics include distribution, fractions, negative signs, operation order, equations, decimals, percentages, powers, ratios, geometry, and data.
 
-## How the checker works
+## How the checker works (Hybrid Neuro-Symbolic Architecture)
 
-The local symbolic checker evaluates exact rational arithmetic and supported single-variable affine expressions and equations. It supports selected exact roots, powers, and named formats such as percentages, means, and rectangle measurements. It declines unsupported math instead of claiming a verified result. Handwriting samples in the demo have prepared transcriptions. An optional connected scan can suggest a transcription, which the student can edit before checking.
+MisconceptionAI pairs a **deterministic symbolic math core** with **optional Universal AI tutoring and multimodal OCR**, clearly badging which mode reviewed each submission:
 
-The misconception classifier has 136 synthetic training pairs across six labels. It uses a nearest-centroid model over character-pattern and number-reuse features. Separate mathematical pattern rules can identify a specific operation. Similarity alone does not assign a diagnosis. When evidence is unclear, the app asks a general question.
+1. **Exact symbolic verification (zero hallucination):** The local symbolic checker evaluates exact rational arithmetic and supported single-variable affine expressions and equations across 17 core skills (including distribution, fractions, negative signs, operation order, equations, decimals, percentages, powers, ratios, mean, and rectangle measurements). Hints for core skills pass an allowlist blocking digits and equations. When evidence is weak, the checker explicitly defers to a general prompt.
+2. **Universal AI review (any math topic):** Work outside single-variable exact checks — word problems, sequences, functions, piecewise rules, quadratics, inequalities, geometry, trigonometry, logarithms, calculus, and statistics — routes automatically to `POST /api/tutor` with interactive follow-up Q&A (`POST /api/tutor-followup`), progressive Socratic hints, inline KaTeX math formatting, quick starter prompts, and study note export.
+3. **Multimodal photo OCR:** Visitors can upload, drop, paste, capture, or sketch math. When an AI key is configured, `POST /api/scan` transcribes both short equation steps and multi-sentence word problems (omitting names/headers) so students can review every line before checking. Prepared samples in the demo use typed transcriptions.
+
+The core misconception classifier has 136 synthetic training pairs across six labels using a nearest-centroid model over character-pattern and number-reuse features. Separate mathematical pattern rules supply stronger evidence when a specific operation matches; similarity alone does not assign a diagnosis.
 
 The adaptive practice estimate uses a Bayesian knowledge tracing update. Its initial probability and assumed slip, guess, and learning rates are illustrative. They have not been calibrated with students, so the displayed percentage should not be treated as a validated mastery measure.
 
 ## Configuration
 
-Copy `.env.example` to `.env`. Leave `AI_PROVIDER=demo` for local demo mode. Keep API keys on the server and out of source control.
+Copy `.env.example` to `.env`. Leave `AI_PROVIDER=demo` for offline demo mode. Keep API keys on the server and out of source control.
 
-For the connected classroom assistant, OpenAI is tried first. If its request fails (including a rejected key, rate limit, timeout, or invalid response), the app retries with Gemini Helium when `GEMINI_API_KEY` is configured:
+To enable automatic photo transcription and Universal AI tutoring for any math topic, configure `GEMINI_API_KEY` (or `AI_API_KEY` / `OPENAI_API_KEY`). Gemini prioritizes `gemini-3.5-flash-lite` (with `gemini-3.1-flash-lite` backup) for fast OCR and tutoring; set `GEMINI_FORCE_MODEL=1` to force a custom `GEMINI_MODEL` first:
 
 ```dotenv
 AI_PROVIDER=openai
@@ -55,20 +59,25 @@ AI_BASE_URL=https://api.openai.com/v1
 VISION_MODEL=gpt-4o-mini
 CLASSIFIER_MODEL=gpt-4o-mini
 GEMINI_API_KEY=your-gemini-key
-GEMINI_MODEL=gemini-helium
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-To use Gemini as the primary provider instead, set `AI_PROVIDER=gemini`. It uses Google’s OpenAI-compatible endpoint and the `GEMINI_MODEL` value:
+To use Gemini as the primary provider instead, set `AI_PROVIDER=gemini`. It uses Google’s OpenAI-compatible endpoint:
 
 ```dotenv
 AI_PROVIDER=gemini
 GEMINI_API_KEY=your-gemini-key
-GEMINI_MODEL=gemini-helium
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-The connected assistant can review work after the local checker identifies a change. Its response can make the classification uncertain. The exact math checker remains responsible for checking equivalence. Gemini’s model availability can vary by account and endpoint; if Helium is unavailable, set `GEMINI_MODEL` to a model enabled for your account.
+Signed-in worksheet photo scanning (`/api/worksheets`) uses `OPENAI_API_KEY` (OpenAI GPT-6 Luna) when set, and automatically falls back to the configured `AI_API_KEY` / `GEMINI_API_KEY` provider otherwise. Guest image scans and universal tutoring use bounded in-memory per-IP and global rate limits, and guest work is never persisted to a database or used for model training. Connected requests are sent to the configured provider; review provider retention and school approval before using real student work.
 
-Worksheet photo transcription uses the separate `OPENAI_API_KEY` setting and OpenAI GPT-6 Luna in the scan route. Selecting Gemini for the connected classroom assistant does not switch this scan route to Gemini. Connected image and math requests are sent to the configured provider. Review provider retention and school approval before using real student work.
+## Security protections
+
+- HTTP security headers in `next.config.ts`: strict Content-Security-Policy (`connect-src 'self' data: blob:`), `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy`, `Permissions-Policy`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy`, and conditional HSTS.
+- Proxy-aware CSRF origin validation (`sameOrigin`), `HttpOnly; SameSite=Strict` cookies, streaming JSON body size limits, SSRF redirect blocking (`redirect: "error"`), CSV formula neutralization, and safe React rendering (no raw HTML injection).
+- Bounded brute-force rate limiting on classroom join attempts (`joinClassroom`) plus bounded per-IP and global rate limits on guest OCR (`reservePublicScan`) and Universal AI tutoring (`reservePublicTutor`).
+- Row-level security (RLS) on the hosted Supabase learning schema with server-only access.
 
 Private classrooms require a configured account service and durable storage. The repository includes Supabase migrations and setup guidance in [`supabase/README.md`](supabase/README.md). Review and apply migrations to an isolated project first. Do not enable public registration or use real student data until the deployment, access rules, consent, retention, and deletion processes have been reviewed by the responsible school adults. The SQLite setup is for local development.
 

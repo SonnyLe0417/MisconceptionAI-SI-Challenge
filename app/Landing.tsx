@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight, BookOpen, ChevronDown, FileText, GraduationCap, RotateCcw, X } from "lucide-react";
+import { ArrowRight, BookOpen, ChevronDown, FileText, GraduationCap, LockKeyhole, RotateCcw, ShieldCheck, Sparkles, X } from "lucide-react";
 import { AccountForm } from "./classroom/Account";
 import { useAccount } from "./AccountState";
 import { useLanguage } from "./locale";
@@ -111,6 +111,36 @@ const QUICK_EXAMPLES: QuickExample[] = [
       "+ 2": [
         "That final addition stayed intact. Look at the middle term with the double negative.",
         "Esa suma final se mantuvo igual. Mira el término del medio con el doble negativo.",
+      ],
+    },
+    href: "/workspace",
+  },
+  {
+    tab: ["Quadratics", "Cuadráticas"],
+    title: ["Factoring quadratics", "Factorización cuadrática"],
+    step1: "x² + 5x + 6 = 0",
+    step1Label: ["Starting equation", "Ecuación inicial"],
+    step2Before: "(x + 2)(x + ",
+    step2Highlight: "4",
+    step2After: ") = 0",
+    question: [
+      "Which number does not multiply with 2 to make 6?",
+      "¿Qué número no da 6 al multiplicarse por 2?",
+    ],
+    choices: ["x", "2", "4"],
+    answer: "4",
+    foundMsg: [
+      "Good catch. Both factors must multiply to the constant term and add to the middle term.",
+      "Buen ojo. Los dos factores deben multiplicarse para dar el término constante y sumar el término del medio.",
+    ],
+    feedback: {
+      "x": [
+        "The variable multiplies correctly to give x². Check the constant numbers inside the parentheses.",
+        "La variable multiplica bien para dar x². Revisa los números constantes dentro de los paréntesis.",
+      ],
+      "2": [
+        "2 can stay — what number pairs with 2 so the product is 6 and the sum is 5?",
+        "El 2 puede quedarse: ¿qué número acompaña al 2 para que el producto sea 6 y la suma sea 5?",
       ],
     },
     href: "/workspace",
@@ -228,8 +258,8 @@ export default function Landing() {
       <div className="landing-intro">
         <h1 id="landing-title">{l("Find the first math misstep", "Encuentra el primer error de cálculo")}</h1>
         <p>{l(
-          "Check your work line by line. Get a hint at the first mistake so you can fix it yourself.",
-          "Revisa tu trabajo paso a paso. Recibe una pista en el primer error para que puedas corregirlo.",
+          "Upload a photo, sketch, or type any math problem. Exact symbolic math verifies core algebra, while Universal AI coaches word problems, sequences, geometry, calculus, and more.",
+          "Sube una foto, dibuja o escribe cualquier problema matemático. La verificación simbólica exacta revisa el álgebra base y la IA universal guía problemas verbales, sucesiones, geometría, cálculo y más.",
         )}</p>
         <div className="landing-actions">
           <a className="primary" href="/workspace">
@@ -249,6 +279,33 @@ export default function Landing() {
       </div>
 
       <QuickCheck />
+    </section>
+
+    <section className="landing-pillars" aria-label={l("Why hybrid AI", "Por qué IA híbrida")}>
+      <article>
+        <ShieldCheck aria-hidden="true" />
+        <h2>{l("Exact symbolic core", "Núcleo simbólico exacto")}</h2>
+        <p>{l(
+          "Deterministic rational and algebraic equivalence across 17 core skills — zero arithmetic hallucination, and explicit deferral when uncertain.",
+          "Equivalencia racional y algebraica determinista en 17 habilidades clave: sin alucinaciones de cálculo y con abstención explícita si hay duda.",
+        )}</p>
+      </article>
+      <article>
+        <Sparkles aria-hidden="true" />
+        <h2>{l("Any math topic with AI", "Cualquier tema con IA")}</h2>
+        <p>{l(
+          "Snap a photo or type word problems, sequences, quadratics, geometry, calculus, or stats for Socratic hints and follow-up Q&A.",
+          "Toma una foto o escribe problemas verbales, sucesiones, cuadráticas, geometría, cálculo o estadística para recibir pistas socráticas y seguimiento.",
+        )}</p>
+      </article>
+      <article>
+        <LockKeyhole aria-hidden="true" />
+        <h2>{l("Private & teacher-ready", "Privado y listo para clase")}</h2>
+        <p>{l(
+          "Guides without dumping answers, keeps guest work off the database, never trains on student data, and turns class patterns into 5-minute warm-ups.",
+          "Guía sin regalar respuestas, no guarda el trabajo de invitados, no entrena con datos estudiantiles y convierte los errores comunes en actividades de 5 minutos.",
+        )}</p>
+      </article>
     </section>
 
     <section className="landing-roles" aria-label={l("Who it’s for", "Para quién es")}>
@@ -284,11 +341,15 @@ export default function Landing() {
         </details>
         <details>
           <summary>{l("What math topics are supported?", "¿Qué temas de matemáticas admite?")} <ChevronDown aria-hidden="true" /></summary>
-          <p>{l("Exact checks cover arithmetic and one-variable linear equations across 17 topics, including distribution, fractions, negative signs, exponents, decimals, percentages, ratios, mean, and rectangle area or perimeter.", "La revisión exacta cubre aritmética y ecuaciones lineales de una variable en 17 temas, incluidos distribución, fracciones, signos negativos, potencias, decimales, porcentajes, razones, media y área o perímetro de rectángulos.")}</p>
+          <p>{l("Exact symbolic checks cover arithmetic and one-variable linear equations across 17 core skills (distribution, fractions, negatives, exponents, decimals, percentages, ratios, mean, and rectangle area/perimeter). Anything beyond that—word problems, sequences, functions, quadratics, geometry, trigonometry, calculus, and statistics—routes automatically to Universal AI review.", "Las comprobaciones simbólicas exactas cubren aritmética y ecuaciones lineales de una variable en 17 habilidades clave (distribución, fracciones, negativos, potencias, decimales, porcentajes, razones, media y área/perímetro de rectángulos). Todo lo demás —problemas verbales, sucesiones, funciones, cuadráticas, geometría, trigonometría, cálculo y estadística— pasa automáticamente a la revisión universal con IA.")}</p>
         </details>
         <details>
           <summary>{l("Does it give away the final answer?", "¿Revela la respuesta final?")} <ChevronDown aria-hidden="true" /></summary>
           <p>{l("No. At the first step that breaks the math, you get a guiding question, optional hints, and an interactive model so you can write and check your own correction.", "No. En el primer paso con error recibes una pregunta guía, pistas opcionales y un modelo interactivo para escribir y comprobar tu propia corrección.")}</p>
+        </details>
+        <details>
+          <summary>{l("How does it avoid AI hallucinations and answer-dumping?", "¿Cómo evita alucinaciones y dar respuestas directas?")} <ChevronDown aria-hidden="true" /></summary>
+          <p>{l("Core algebra runs through a deterministic math engine instead of a language model, and its hints pass an allowlist that blocks digits and equations. When evidence is weak, the checker defers to a general prompt, and every review clearly badges whether it used exact symbolic verification or Universal AI review.", "El álgebra base se evalúa con un motor matemático determinista en lugar de un modelo de lenguaje, y sus pistas pasan un filtro que bloquea dígitos y ecuaciones. Si la evidencia es débil, el verificador usa una pregunta general y cada revisión indica claramente si usó verificación simbólica exacta o IA universal.")}</p>
         </details>
       </div>
     </section>
